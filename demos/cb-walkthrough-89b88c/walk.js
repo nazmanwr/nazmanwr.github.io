@@ -50,7 +50,8 @@ if (NIGHT) {
   // itself comes from the model's fixtures (see the light pool below) and its glowing materials.
   scene.background = new THREE.Color(0x06080d);
   scene.environment = pmrem.fromScene(nightEnvironment(), 0.04).texture;
-  scene.add(new THREE.HemisphereLight(0x9a6a42, 0x2a1a10, 0.5));
+  scene.add(new THREE.HemisphereLight(0x9a6a42, 0x2a1a10, 0.7));
+  scene.add(new THREE.AmbientLight(0x8a6040, 1.3)); // mild even fill, so shadowed corners and ceilings still read
 } else {
   scene.background = new THREE.Color(0xdfe7ee);
   scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
