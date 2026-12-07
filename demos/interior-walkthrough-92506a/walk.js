@@ -263,7 +263,30 @@ function tileUVs(g, def) {
 }
 
 const texCache = new Map();
-const texLoader = new THREE.TextureLoader();
+// One 0-100% counter: the model download is 0-90 (GitHub Pages gzips it, so the browser often gets
+// no Content-Length: the page's data-size, the uncompressed bytes, stands in), building the scene
+// 90-92, textures 92-100. The loader goes away at 100%.
+const modelSize = +document.body.dataset.size || 0;
+let shownPct = -1;
+function progress(p) {
+  const pct = Math.max(shownPct, Math.min(100, Math.floor(p)));
+  if (pct !== shownPct) { shownPct = pct; status.textContent = `Loading… ${pct}%`; }
+}
+progress(0);
+let texDone = 0, texTotal = 0, sceneReady = false;
+function finishIfReady() {
+  if (!sceneReady || texDone < texTotal) return;
+  progress(100);
+  setTimeout(() => { loaderEl.hidden = true; }, 150);
+}
+const texManager = new THREE.LoadingManager();
+texManager.onProgress = (url, loaded, total) => {
+  texDone = loaded; texTotal = total;
+  if (sceneReady) progress(92 + 8 * loaded / total);
+  finishIfReady();
+};
+texManager.onError = () => { texDone++; finishIfReady(); };
+const texLoader = new THREE.TextureLoader(texManager);
 function tex(file, srgb) {
   const key = file + (srgb ? ':s' : ':l');
   if (!texCache.has(key)) {
@@ -299,7 +322,7 @@ let mats = {};
 const matsReady = fetch(document.body.dataset.materials).then((r) => r.json()).then((j) => { mats = j; }).catch(() => {});
 new GLTFLoader().load(url, async (gltf) => {
   await matsReady;
-  status.textContent = 'Preparing the walkthrough…';
+  progress(90);
   setTimeout(() => {
     const root = gltf.scene;
     root.updateMatrixWorld(true);
@@ -355,7 +378,9 @@ new GLTFLoader().load(url, async (gltf) => {
     else { const b = new THREE.Box3().setFromObject(root); goTo({ position: b.getCenter(new THREE.Vector3()), yaw: 0 }); }
     if (!views.length) viewsEl.parentElement.hidden = true;
 
-    loaderEl.hidden = true;
+    sceneReady = true;
+    progress(texTotal ? 92 + 8 * texDone / texTotal : 92);
+    finishIfReady();
     window.__walk = { camera, views, goTo, scene, meshCount: meshes.length, dropped }; // for automated checks
     let last = performance.now();
     renderer.setAnimationLoop((now) => {
@@ -365,8 +390,8 @@ new GLTFLoader().load(url, async (gltf) => {
     });
   }, 30);
 }, (e) => {
-  if (e.total) status.textContent = `Loading the apartment… ${Math.round(e.loaded / e.total * 100)}%`;
-  else status.textContent = `Loading the apartment… ${(e.loaded / 1048576).toFixed(0)} MB`;
+  const total = e.total || modelSize;
+  if (total) progress(Math.min(89, 90 * e.loaded / total));
 }, (err) => {
   loaderEl.hidden = true;
   const box = document.getElementById('error');
