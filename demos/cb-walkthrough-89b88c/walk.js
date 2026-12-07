@@ -490,6 +490,11 @@ function findFixtures(meshes) {
     if (down) pos.y = box.min.y - 0.02;
     fixtures.push({ pos, down, colour: colour.lerp(new THREE.Color(1, 0.6, 0.32), 0.75), power });
   }
+  // Lights the page adds by hand (data-lights): [{ pos: [x,y,z], aim: [x,y,z] for a spot, power }].
+  for (const x of JSON.parse(document.body.dataset.lights || '[]')) {
+    fixtures.push({ pos: new THREE.Vector3(...x.pos), down: !!x.aim, aim: x.aim && new THREE.Vector3(...x.aim),
+      colour: new THREE.Color(1, 0.66, 0.4), power: x.power ?? 1 });
+  }
   // The pool, created once so shaders compile once.
   const nSpot = touch ? 6 : 14, nPoint = touch ? 4 : 10;
   for (let i = 0; i < nSpot + nPoint; i++) {
@@ -527,7 +532,7 @@ function updateLights(dt) {
         const l = free.pop();
         l.userData.fixture = f; l.userData.level = 0; l.userData.leaving = false;
         l.position.copy(f.pos); l.color.copy(f.colour);
-        if (l.isSpotLight) l.target.position.set(f.pos.x, f.pos.y - 3, f.pos.z), l.target.updateMatrixWorld();
+        if (l.isSpotLight) { if (f.aim) l.target.position.copy(f.aim); else l.target.position.set(f.pos.x, f.pos.y - 3, f.pos.z); l.target.updateMatrixWorld(); }
       }
     }
   }
