@@ -495,6 +495,11 @@ function findFixtures(meshes) {
     fixtures.push({ pos: new THREE.Vector3(...x.pos), down: !!x.aim, aim: x.aim && new THREE.Vector3(...x.aim),
       colour: new THREE.Color(1, 0.66, 0.4), power: x.power ?? 1, placed: true });
   }
+  // Rooms the page dims (data-dim): [{ box: [xMin, xMax, zMin, zMax], scale }] multiplies the lights inside.
+  for (const z of JSON.parse(document.body.dataset.dim || '[]')) for (const f of fixtures) {
+    const [x0, x1, z0, z1] = z.box;
+    if (f.pos.x >= x0 && f.pos.x <= x1 && f.pos.z >= z0 && f.pos.z <= z1) f.power *= z.scale;
+  }
   // The pool, created once so shaders compile once.
   const nSpot = touch ? 6 : 14, nPoint = touch ? 4 : 10;
   for (let i = 0; i < nSpot + nPoint; i++) {
@@ -665,7 +670,7 @@ new GLTFLoader().load(url, async (gltf) => {
     sceneReady = true;
     progress(texTotal ? 92 + 8 * texDone / texTotal : 92);
     finishIfReady();
-    window.__walk = { camera, views, goTo, look: (y, p) => { yaw = y; pitch = p; }, scene, meshCount: meshes.length, dropped, stats }; // for automated checks
+    window.__walk = { camera, views, goTo, fixtures, look: (y, p) => { yaw = y; pitch = p; }, scene, meshCount: meshes.length, dropped, stats }; // for automated checks
     let last = performance.now();
     renderer.setAnimationLoop((now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
