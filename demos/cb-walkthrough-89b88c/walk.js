@@ -499,7 +499,7 @@ function findFixtures(meshes) {
   const nSpot = touch ? 6 : 14, nPoint = touch ? 4 : 10;
   for (let i = 0; i < nSpot + nPoint; i++) {
     const spot = i < nSpot;
-    const l = spot ? new THREE.SpotLight(0xffb070, 0, 9, 0.95, 0.75, 2) : new THREE.PointLight(0xffb070, 0, 7, 2);
+    const l = spot ? new THREE.SpotLight(0xffb070, 0, 9, 0.95, 1, 2) : new THREE.PointLight(0xffb070, 0, 7, 2);
     if (spot) scene.add(l.target);
     l.userData = { fixture: null, level: 0 };
     scene.add(l);
