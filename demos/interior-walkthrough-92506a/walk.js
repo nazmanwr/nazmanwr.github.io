@@ -1,10 +1,11 @@
 // ---------------------------------------------------------------------------
 // walk.js — first-person walkthrough of an interior, in the browser.
 //
-// The model comes from the Unreal Engine scene (exported to glTF with its
-// materials baked to textures, detailed furniture simplified to keep the file
-// under 100 MB). Unreal's hundreds of ceiling lights are not exported: a room
-// environment, a sky/ground fill and a sun light it instead.
+// The model comes from the Unreal Engine scene, exported to glTF at full
+// detail. Textured materials are rebuilt here from materials.json: each one's
+// own texture (tex/, original aspect ratio) at its real-world tiling, which a
+// glTF material bake cannot keep. Unreal's hundreds of ceiling lights are not
+// exported: a room environment, a sky/ground fill and a sun light it instead.
 //
 // Controls: W A S D / arrow keys walk (Left/Right turn), drag to look.
 // Phones: hold and slide up/down to walk, left/right to turn.
@@ -217,8 +218,87 @@ viewsEl.addEventListener('change', () => { goTo(views[+viewsEl.value]); viewsEl.
 
 /* --- Load ------------------------------------------------------------------ */
 
+// Geometry as plain float attributes (position, normal, uv), non-indexed, so every mesh merges.
+function plainGeometry(src) {
+  const g = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv']) {
+    const a = src.attributes[name];
+    if (!a) continue;
+    const out = new Float32Array(a.count * a.itemSize), get = [a.getX, a.getY, a.getZ, a.getW];
+    for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) out[i * a.itemSize + c] = get[c].call(a, i); // un-quantizes
+    g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
+  if (src.index) g.setIndex(src.index.clone());
+  const flat = g.index ? g.toNonIndexed() : g;
+  if (!flat.attributes.normal) flat.computeVertexNormals();
+  if (!flat.attributes.uv) flat.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(flat.attributes.position.count * 2), 2));
+  return flat;
+}
+
+function flipWinding(g) {
+  for (const a of Object.values(g.attributes)) {
+    const s = a.itemSize, arr = a.array;
+    for (let t = 0; t < a.count; t += 3) for (let c = 0; c < s; c++) {
+      const i1 = (t + 1) * s + c, i2 = (t + 2) * s + c, tmp = arr[i1];
+      arr[i1] = arr[i2]; arr[i2] = tmp;
+    }
+  }
+}
+
+// The Unreal material scales (and for some, swaps) the model's UVs: do the same here.
+// uv drives the colour texture, uv1 the detail normal map (which has its own scale).
+function tileUVs(g, def) {
+  const uv = g.attributes.uv.array, n = uv.length / 2;
+  const make = (sc) => {
+    const out = new Float32Array(uv.length);
+    for (let i = 0; i < n; i++) {
+      const u = uv[2 * i], v = uv[2 * i + 1];
+      out[2 * i] = (def.rot ? v : u) * sc[0];
+      out[2 * i + 1] = (def.rot ? u : v) * sc[1];
+    }
+    return new THREE.BufferAttribute(out, 2);
+  };
+  if (def.uv1) g.setAttribute('uv1', make(def.uv1));
+  g.setAttribute('uv', make(def.uv || [1, 1]));
+}
+
+const texCache = new Map();
+const texLoader = new THREE.TextureLoader();
+function tex(file, srgb) {
+  const key = file + (srgb ? ':s' : ':l');
+  if (!texCache.has(key)) {
+    const t = texLoader.load('tex/' + file);
+    t.flipY = false; // glTF / Unreal UV origin is the top left
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    texCache.set(key, t);
+  }
+  return texCache.get(key);
+}
+
+function makeMaterial(def) {
+  const m = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(...def.color),
+    roughness: def.rough ?? 0.8,
+    metalness: def.metal ?? 0,
+    side: THREE.DoubleSide, // Unreal's surfaces are two-sided
+  });
+  if (def.map) m.map = tex(def.map, true);
+  if (def.normal) {
+    m.normalMap = tex(def.normal, false);
+    m.normalMap.channel = 1;
+    m.normalScale.set(def.normalScale, -def.normalScale); // Unreal normal maps are DirectX style (green down)
+  }
+  if (def.glass) { m.transparent = true; m.opacity = Math.max(def.opacity, 0.15); m.depthWrite = false; }
+  return m;
+}
+
 const url = document.body.dataset.model;
-new GLTFLoader().load(url, (gltf) => {
+let mats = {};
+const matsReady = fetch(document.body.dataset.materials).then((r) => r.json()).then((j) => { mats = j; }).catch(() => {});
+new GLTFLoader().load(url, async (gltf) => {
+  await matsReady;
   status.textContent = 'Preparing the walkthrough…';
   setTimeout(() => {
     const root = gltf.scene;
@@ -246,24 +326,27 @@ new GLTFLoader().load(url, (gltf) => {
 
     const byMat = new Map();
     for (const m of meshes) {
-      const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
-      for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'tangent'].includes(name)) g.deleteAttribute(name);
-      if (!g.attributes.normal) g.computeVertexNormals();
-      if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-      if (g.attributes.tangent) g.deleteAttribute('tangent');
-      const key = m.material.uuid;
-      if (!byMat.has(key)) byMat.set(key, { material: m.material, geoms: [] });
-      byMat.get(key).geoms.push(g.index ? g.toNonIndexed() : g);
+      const g = plainGeometry(m.geometry).applyMatrix4(m.matrixWorld);
+      // A mirrored copy (negative scale) comes out inside out: put its triangles back the right way round.
+      if (m.matrixWorld.determinant() < 0) flipWinding(g);
+      const def = mats[m.material.name];
+      const key = def ? 'n:' + m.material.name : m.material.uuid;
+      if (!byMat.has(key)) byMat.set(key, { material: def ? makeMaterial(def) : m.material, def, geoms: [] });
+      byMat.get(key).geoms.push(g);
     }
-    for (const { material, geoms } of byMat.values()) {
+    let dropped = 0;
+    for (const { material, def, geoms } of byMat.values()) {
       const merged = mergeGeometries(geoms, false);
-      if (!merged) continue;
+      if (!merged) { dropped += geoms.length; continue; }
+      if (def) tileUVs(merged, def);
       if (material.map) material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
       if ("envMapIntensity" in material) material.envMapIntensity = 0.6;
       const mesh = new THREE.Mesh(merged, material);
       mesh.matrixAutoUpdate = false;
+      if (material.transparent) mesh.renderOrder = 1;
       scene.add(mesh);
     }
+    if (dropped) console.warn('walkthrough: could not merge', dropped, 'meshes');
 
     views.forEach((v, i) => viewsEl.add(new Option(v.name, i)));
     const start = Math.max(0, views.findIndex((v) => v.key === document.body.dataset.start));
@@ -273,7 +356,7 @@ new GLTFLoader().load(url, (gltf) => {
     if (!views.length) viewsEl.parentElement.hidden = true;
 
     loaderEl.hidden = true;
-    window.__walk = { camera, views, goTo }; // for automated checks
+    window.__walk = { camera, views, goTo, scene, meshCount: meshes.length, dropped }; // for automated checks
     let last = performance.now();
     renderer.setAnimationLoop((now) => {
       step(Math.min(0.05, (now - last) / 1000));
