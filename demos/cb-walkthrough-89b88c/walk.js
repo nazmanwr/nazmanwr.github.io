@@ -42,22 +42,73 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.85;
 stage.appendChild(renderer.domElement);
 
+const NIGHT = 'night' in document.body.dataset;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xdfe7ee);
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
-scene.add(new THREE.HemisphereLight(0xfff4e6, 0x6b5a48, 0.55));
-const sun = new THREE.DirectionalLight(0xfff1dc, 1.2);
-sun.position.set(-30, 40, 20);
-scene.add(sun);
+if (NIGHT) {
+  // Night: a dark sky, a faint warm fill, and reflections of a dim room lit by warm spots. The light
+  // itself comes from the model's fixtures (see the light pool below) and its glowing materials.
+  scene.background = new THREE.Color(0x06080d);
+  scene.environment = pmrem.fromScene(nightEnvironment(), 0.04).texture;
+  scene.add(new THREE.HemisphereLight(0x9a6a42, 0x2a1a10, 0.5));
+} else {
+  scene.background = new THREE.Color(0xdfe7ee);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  scene.add(new THREE.HemisphereLight(0xfff4e6, 0x6b5a48, 0.55));
+  const sun = new THREE.DirectionalLight(0xfff1dc, 1.2);
+  sun.position.set(-30, 40, 20);
+  scene.add(sun);
+}
+
+// A dark warm room with a few bright amber patches, for metal and gloss to reflect at night.
+function nightEnvironment() {
+  const env = new THREE.Scene();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(12, 4, 12), new THREE.MeshBasicMaterial({ color: 0x120c08, side: THREE.BackSide }));
+  box.position.y = 1.5;
+  env.add(box);
+  const warm = (w, h, x, y, z, rx, ry, strength) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.62, 0.3).multiplyScalar(strength), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.rotation.set(rx, ry, 0); env.add(m);
+  };
+  for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3], [0, 0]]) warm(0.5, 0.5, x, 3.45, z, Math.PI / 2, 0, 12); // downlights
+  warm(10, 0.15, 0, 0.1, -5.9, 0, 0, 6);  // LED strips low on the walls
+  warm(10, 0.15, 0, 0.1, 5.9, 0, Math.PI, 6);
+  warm(0.15, 10, 5.9, 0.1, 0, -Math.PI / 2, Math.PI / 2, 6);
+  return env;
+}
+
+// Bloom: bright lamps and glowing materials bleed softly, as in a night photograph.
+let composer = null;
+if (NIGHT) {
+  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
+    import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
+    import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js')]);
+  composer = { EffectComposer, RenderPass, UnrealBloomPass, OutputPass };
+}
 
 const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 500);
 camera.rotation.order = 'YXZ';
 let yaw = 0, pitch = 0;
 
+let bloom = null;
+if (composer) {
+  const c = new composer.EffectComposer(renderer);
+  c.addPass(new composer.RenderPass(scene, camera));
+  // strength, radius, threshold: only what is brighter than white after exposure blooms.
+  bloom = new composer.UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.35, 0.95);
+  c.addPass(bloom);
+  c.addPass(new composer.OutputPass());
+  composer = c;
+}
+renderer.toneMappingExposure = NIGHT ? 1.05 : 0.85;
+
 function resize() {
   const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight;
   renderer.setSize(w, h, false);
+  if (composer) {
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(w, h);
+  }
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
   camera.aspect = w / h;
@@ -336,7 +387,104 @@ function makeMaterial(def) {
     m.normalScale.set(def.normalScale, -def.normalScale); // Unreal normal maps are DirectX style (green down)
   }
   if (def.glass) { m.transparent = true; m.opacity = Math.max(def.opacity, 0.15); m.depthWrite = false; }
+  // Glow (materials.json "glow": strength): the surface lights up in its own colours, texture included.
+  if (def.glow) {
+    m.emissive.copy(m.map ? new THREE.Color(1, 1, 1) : m.color);
+    if (m.map) m.emissiveMap = m.map;
+    m.emissiveIntensity = def.glow;
+  }
   return m;
+}
+
+// Ceramic: a glazed coat over the unchanged texture and colour.
+function ceramicMaterial(def) {
+  const base = makeMaterial(def);
+  const m = new THREE.MeshPhysicalMaterial();
+  THREE.MeshStandardMaterial.prototype.copy.call(m, base);
+  m.defines = { STANDARD: '', PHYSICAL: '' }; // the standard copy resets these
+  m.clearcoat = 1; m.clearcoatRoughness = 0.06;
+  m.roughness = Math.min(m.roughness, 0.35);
+  return m;
+}
+
+/* --- Night lights ----------------------------------------------------------- */
+// Every lamp in the model (Unreal's downlights and table spots, pendants, glowing materials) is a
+// fixture. A phone cannot shade hundreds of lights, so a fixed pool of real lights follows you:
+// the fixtures nearest the eye (ahead counts more than behind) get one, fading in and out.
+
+const fixtures = []; // { pos, down, colour, power }
+const LAMP = /Downlight|TableSpot|Spot_LED|Pendant|Bulb|LED|Glow|Lamp|Tube_Light|Diffuser/i;
+function findFixtures(meshes) {
+  const seen = new Set();
+  const box = new THREE.Box3();
+  for (const m of meshes) {
+    const name = m.material.name || '';
+    const def = mats[name];
+    const glowing = def ? def.glow : (m.material.emissiveIntensity > 0 && m.material.emissive.getHSL({}).l > 0.05 && LAMP.test(name));
+    if (!glowing) continue;
+    m.geometry.computeBoundingBox();
+    box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+    const size = box.getSize(new THREE.Vector3());
+    const pos = box.getCenter(new THREE.Vector3());
+    const key = [pos.x, pos.y, pos.z].map((v) => Math.round(v / 0.4)).join(',');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const down = /Downlight|TableSpot|Spot/i.test(name + m.name);
+    const colour = def ? (def.map ? new THREE.Color(1, 0.72, 0.45) : new THREE.Color(...def.color)) : m.material.emissive.clone();
+    // A small lamp is a point of light; a glowing panel lights in proportion to its size.
+    const area = Math.max(size.x * size.y, size.y * size.z, size.x * size.z);
+    const power = down ? 1 : Math.min(3, 0.6 + area * 2) * (def ? Math.min(1.5, def.glow / 2) : 1);
+    if (down) pos.y = box.min.y - 0.02;
+    fixtures.push({ pos, down, colour: colour.lerp(new THREE.Color(1, 0.6, 0.32), 0.75), power });
+  }
+  // The pool, created once so shaders compile once.
+  const nSpot = touch ? 6 : 14, nPoint = touch ? 4 : 10;
+  for (let i = 0; i < nSpot + nPoint; i++) {
+    const spot = i < nSpot;
+    const l = spot ? new THREE.SpotLight(0xffb070, 0, 9, 0.95, 0.75, 2) : new THREE.PointLight(0xffb070, 0, 7, 2);
+    if (spot) scene.add(l.target);
+    l.userData = { fixture: null, level: 0 };
+    scene.add(l);
+    lights.push(l);
+  }
+  window.__fixtures = fixtures.length;
+}
+const lights = [];
+const SPOT_CANDELA = 12, POINT_CANDELA = 6;
+let pickTimer = 0;
+const ahead = new THREE.Vector3();
+function updateLights(dt) {
+  pickTimer -= dt;
+  if (pickTimer <= 0) {
+    pickTimer = 0.3;
+    camera.getWorldDirection(ahead);
+    const score = (f) => {
+      const dx = f.pos.x - camera.position.x, dy = f.pos.y - camera.position.y, dz = f.pos.z - camera.position.z;
+      const d = Math.hypot(dx, dy * 2, dz); // other floors count as far
+      return (dx * ahead.x + dz * ahead.z) < 0 ? d * 1.6 : d;
+    };
+    for (const spot of [true, false]) {
+      const pool = lights.filter((l) => l.isSpotLight === spot);
+      const wanted = fixtures.filter((f) => f.down === spot).map((f) => [score(f), f]).sort((a, b) => a[0] - b[0]).slice(0, pool.length).map((x) => x[1]);
+      const keep = new Set(wanted);
+      for (const l of pool) if (l.userData.fixture) l.userData.leaving = !keep.has(l.userData.fixture);
+      const taken = new Set(pool.filter((l) => !l.userData.leaving).map((l) => l.userData.fixture));
+      const free = pool.filter((l) => !l.userData.fixture);
+      for (const f of wanted) if (!taken.has(f) && free.length) {
+        const l = free.pop();
+        l.userData.fixture = f; l.userData.level = 0; l.userData.leaving = false;
+        l.position.copy(f.pos); l.color.copy(f.colour);
+        if (l.isSpotLight) l.target.position.set(f.pos.x, f.pos.y - 3, f.pos.z), l.target.updateMatrixWorld();
+      }
+    }
+  }
+  for (const l of lights) {
+    const u = l.userData;
+    if (!u.fixture) { l.intensity = 0; continue; }
+    u.level = Math.max(0, Math.min(1, u.level + (u.leaving ? -dt : dt) / 0.4));
+    if (u.leaving && u.level === 0) { u.fixture = null; u.leaving = false; l.intensity = 0; continue; }
+    l.intensity = u.level * u.fixture.power * (l.isSpotLight ? SPOT_CANDELA : POINT_CANDELA);
+  }
 }
 
 const url = document.body.dataset.model;
@@ -376,6 +524,7 @@ new GLTFLoader().load(url, async (gltf) => {
       Math.max(...views.map((v) => v.position.x)) + PAD, Math.max(...views.map((v) => v.position.z)) + PAD] : undefined;
     const collisionTris = buildGrid(meshes, yMax, area);
     mem('grid');
+    if (NIGHT) findFixtures(meshes);
 
     // Drawing: a shape repeated INSTANCE_MIN times or more (chairs, glass blocks, rods...) is drawn as
     // one GPU instanced mesh, stored once; everything else is merged per material. Copying every
@@ -388,7 +537,13 @@ new GLTFLoader().load(url, async (gltf) => {
       const def = mats[src.name];
       const key = def ? 'n:' + src.name : src.uuid;
       if (!materials.has(key)) {
-        const material = def ? makeMaterial(def) : src;
+        const material = def ? (def.ceramic ? ceramicMaterial(def) : makeMaterial(def)) : src;
+        // Unreal's lamp materials carry physical strengths (thousands of nits); on screen a few
+        // times white is enough to read as a lamp and bloom.
+        if (!def && material.emissiveIntensity > 4) {
+          material.emissiveIntensity = NIGHT ? 5 : 1;
+          if (NIGHT) material.emissive.lerp(new THREE.Color(1, 0.62, 0.34), 0.6); // warm 2700 K lamps
+        }
         if (material.map) material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
         if ('envMapIntensity' in material) material.envMapIntensity = 0.6;
         materials.set(key, { key, material, def });
@@ -454,9 +609,11 @@ new GLTFLoader().load(url, async (gltf) => {
     window.__walk = { camera, views, goTo, scene, meshCount: meshes.length, dropped, stats }; // for automated checks
     let last = performance.now();
     renderer.setAnimationLoop((now) => {
-      step(Math.min(0.05, (now - last) / 1000));
+      const dt = Math.min(0.05, (now - last) / 1000);
+      step(dt);
       last = now;
-      renderer.render(scene, camera);
+      if (NIGHT) updateLights(dt);
+      if (composer) composer.render(); else renderer.render(scene, camera);
     });
   }
 }, (e) => {
