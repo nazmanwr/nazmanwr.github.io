@@ -493,7 +493,7 @@ function findFixtures(meshes) {
   // Lights the page adds by hand (data-lights): [{ pos: [x,y,z], aim: [x,y,z] for a spot, power }].
   for (const x of JSON.parse(document.body.dataset.lights || '[]')) {
     fixtures.push({ pos: new THREE.Vector3(...x.pos), down: !!x.aim, aim: x.aim && new THREE.Vector3(...x.aim),
-      colour: new THREE.Color(1, 0.66, 0.4), power: x.power ?? 1 });
+      colour: new THREE.Color(1, 0.66, 0.4), power: x.power ?? 1, placed: true });
   }
   // The pool, created once so shaders compile once.
   const nSpot = touch ? 6 : 14, nPoint = touch ? 4 : 10;
@@ -519,7 +519,8 @@ function updateLights(dt) {
     const score = (f) => {
       const dx = f.pos.x - camera.position.x, dy = f.pos.y - camera.position.y, dz = f.pos.z - camera.position.z;
       const d = Math.hypot(dx, dy * 2, dz); // other floors count as far
-      return (dx * ahead.x + dz * ahead.z) < 0 ? d * 1.6 : d;
+      const w = f.placed ? 0.45 : 1; // hand-placed accent lights win over plain downlights nearby
+      return ((dx * ahead.x + dz * ahead.z) < 0 ? d * 1.6 : d) * w;
     };
     for (const spot of [true, false]) {
       const pool = lights.filter((l) => l.isSpotLight === spot);
