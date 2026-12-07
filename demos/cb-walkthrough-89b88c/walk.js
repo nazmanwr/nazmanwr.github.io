@@ -71,23 +71,43 @@ resize();
 let tris = null;            // Float32Array, 9 floats per triangle (world space)
 const grid = new Map();     // "ix,iz" -> Int32Array of triangle indices
 
-function buildGrid(meshes) {
-  let count = 0;
-  for (const m of meshes) count += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
-  tris = new Float32Array(count * 9);
+// Only triangles that start below yMax are kept: the rays never go above eye level, so ceilings,
+// lights and fans would only cost memory. A very dense small object (a vase, a plant, a sculpture) collides
+// as its bounding box: walking only needs to stop short of it, not trace its every curve.
+const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+// area: [minX, minZ, maxX, maxZ] the grid covers (around the views), so the ground and the
+// neighbouring buildings' huge triangles are not listed in thousands of cells each.
+function buildGrid(meshes, yMax = Infinity, area = [-Infinity, -Infinity, Infinity, Infinity]) {
+  let cap = 1 << 16;
+  tris = new Float32Array(cap * 9);
   const lists = new Map();
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), box = new THREE.Box3();
   let t = 0;
   for (const m of meshes) {
-    const pos = m.geometry.attributes.position, idx = m.geometry.index;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    if (box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).min.y > yMax) continue;
+    if (box.max.x < area[0] || box.max.z < area[1] || box.min.x > area[2] || box.min.z > area[3]) continue;
+    let geo = m.geometry, mw = m.matrixWorld;
+    const triCount = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+    const size = box.getSize(new THREE.Vector3());
+    if (triCount > 2000 && Math.max(size.x, size.z) < 1.5 && size.y < 2.5) {
+      geo = UNIT_BOX;
+      mw = new THREE.Matrix4().compose(box.getCenter(new THREE.Vector3()), new THREE.Quaternion(), size.max(new THREE.Vector3(1e-3, 1e-3, 1e-3)));
+    }
+    const pos = geo.attributes.position, idx = geo.index;
     const n = idx ? idx.count : pos.count;
     for (let i = 0; i < n; i += 3) {
-      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      if (t === cap) { const bigger = new Float32Array(cap * 2 * 9); bigger.set(tris); tris = bigger; cap *= 2; }
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = Infinity;
       for (let k = 0; k < 3; k++) {
-        v.fromBufferAttribute(pos, idx ? idx.getX(i + k) : i + k).applyMatrix4(m.matrixWorld);
+        v.fromBufferAttribute(pos, idx ? idx.getX(i + k) : i + k).applyMatrix4(mw);
         tris[t * 9 + k * 3] = v.x; tris[t * 9 + k * 3 + 1] = v.y; tris[t * 9 + k * 3 + 2] = v.z;
         minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x); minZ = Math.min(minZ, v.z); maxZ = Math.max(maxZ, v.z);
+        minY = Math.min(minY, v.y);
       }
+      if (minY > yMax) continue; // not counted: the next triangle overwrites it
+      if (maxX < area[0] || maxZ < area[1] || minX > area[2] || minZ > area[3]) continue;
+      minX = Math.max(minX, area[0]); minZ = Math.max(minZ, area[1]); maxX = Math.min(maxX, area[2]); maxZ = Math.min(maxZ, area[3]);
       for (let ix = Math.floor(minX / CELL); ix <= Math.floor(maxX / CELL); ix++)
         for (let iz = Math.floor(minZ / CELL); iz <= Math.floor(maxZ / CELL); iz++) {
           const key = ix + ',' + iz;
@@ -99,6 +119,8 @@ function buildGrid(meshes) {
     }
   }
   for (const [k, l] of lists) grid.set(k, Int32Array.from(l));
+  tris = tris.slice(0, t * 9);
+  return t;
 }
 
 // Möller–Trumbore against the triangles in the cells a short ray passes through.
@@ -318,7 +340,8 @@ function makeMaterial(def) {
 }
 
 const url = document.body.dataset.model;
-let mats = {};
+let mats = {}, stats = null;
+const mem = (label) => { if (performance.memory) (window.__mem ??= []).push(label + ' ' + Math.round(performance.memory.usedJSHeapSize / 1048576)); };
 const matsReady = fetch(document.body.dataset.materials).then((r) => r.json()).then((j) => { mats = j; }).catch(() => {});
 new GLTFLoader().load(url, async (gltf) => {
   await matsReady;
@@ -345,31 +368,77 @@ new GLTFLoader().load(url, async (gltf) => {
     // Collision from every mesh; drawing from meshes merged per material.
     const meshes = [];
     root.traverse((o) => { if (o.isMesh) meshes.push(o); });
-    buildGrid(meshes);
+    const yMax = views.length ? Math.max(...views.map((v) => v.position.y)) + 0.8 : Infinity;
+    mem('loaded');
+    const PAD = 25; // m around the views
+    const area = views.length ? [Math.min(...views.map((v) => v.position.x)) - PAD, Math.min(...views.map((v) => v.position.z)) - PAD,
+      Math.max(...views.map((v) => v.position.x)) + PAD, Math.max(...views.map((v) => v.position.z)) + PAD] : undefined;
+    const collisionTris = buildGrid(meshes, yMax, area);
+    mem('grid');
 
-    const byMat = new Map();
+    // Drawing: a shape repeated INSTANCE_MIN times or more (chairs, glass blocks, rods...) is drawn as
+    // one GPU instanced mesh, stored once; everything else is merged per material. Copying every
+    // repeat out in full would take hundreds of MB and crash phones.
+    const INSTANCE_MIN = 3;
+    const uses = new Map();
+    for (const m of meshes) uses.set(m.geometry, (uses.get(m.geometry) || 0) + 1);
+    const materials = new Map();
+    const materialFor = (src) => {
+      const def = mats[src.name];
+      const key = def ? 'n:' + src.name : src.uuid;
+      if (!materials.has(key)) {
+        const material = def ? makeMaterial(def) : src;
+        if (material.map) material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        if ('envMapIntensity' in material) material.envMapIntensity = 0.6;
+        materials.set(key, { key, material, def });
+      }
+      return materials.get(key);
+    };
+    const byMat = new Map(), instanced = new Map();
     for (const m of meshes) {
+      const mat = materialFor(m.material);
+      // A mirrored copy (negative scale) comes out inside out: its triangles are put back the right way round.
+      const mirrored = m.matrixWorld.determinant() < 0;
+      if (uses.get(m.geometry) >= INSTANCE_MIN) {
+        const key = m.geometry.uuid + '|' + mat.key + (mirrored ? '|m' : '');
+        if (!instanced.has(key)) instanced.set(key, { geometry: m.geometry, mat, mirrored, matrices: [] });
+        instanced.get(key).matrices.push(m.matrixWorld.clone());
+        continue;
+      }
       const g = plainGeometry(m.geometry).applyMatrix4(m.matrixWorld);
-      // A mirrored copy (negative scale) comes out inside out: put its triangles back the right way round.
-      if (m.matrixWorld.determinant() < 0) flipWinding(g);
-      const def = mats[m.material.name];
-      const key = def ? 'n:' + m.material.name : m.material.uuid;
-      if (!byMat.has(key)) byMat.set(key, { material: def ? makeMaterial(def) : m.material, def, geoms: [] });
-      byMat.get(key).geoms.push(g);
+      if (mirrored) flipWinding(g);
+      if (!byMat.has(mat.key)) byMat.set(mat.key, { mat, geoms: [] });
+      byMat.get(mat.key).geoms.push(g);
     }
-    let dropped = 0;
-    for (const { material, def, geoms } of byMat.values()) {
-      const merged = mergeGeometries(geoms, false);
-      if (!merged) { dropped += geoms.length; continue; }
-      if (def) tileUVs(merged, def);
-      if (material.map) material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      if ("envMapIntensity" in material) material.envMapIntensity = 0.6;
-      const mesh = new THREE.Mesh(merged, material);
+    // Once a buffer is on the GPU its JavaScript copy is dropped: nothing reads it again (collision has
+    // its own triangles), and on a phone that copy is the difference between loading and crashing.
+    function dropAfterUpload() { this.array = null; }
+    const add = (mesh, material) => {
+      mesh.geometry.computeBoundingSphere();
+      if (mesh.isInstancedMesh) mesh.computeBoundingSphere();
+      for (const a of Object.values(mesh.geometry.attributes)) a.onUpload(dropAfterUpload);
       mesh.matrixAutoUpdate = false;
       if (material.transparent) mesh.renderOrder = 1;
       scene.add(mesh);
+    };
+    let dropped = 0;
+    for (const { mat, geoms } of byMat.values()) {
+      const merged = mergeGeometries(geoms, false);
+      if (!merged) { dropped += geoms.length; continue; }
+      if (mat.def) tileUVs(merged, mat.def);
+      add(new THREE.Mesh(merged, mat.material), mat.material);
+    }
+    for (const { geometry, mat, mirrored, matrices } of instanced.values()) {
+      const g = plainGeometry(geometry);
+      if (mirrored) flipWinding(g);
+      if (mat.def) tileUVs(g, mat.def);
+      const im = new THREE.InstancedMesh(g, mat.material, matrices.length);
+      matrices.forEach((mx, i) => im.setMatrixAt(i, mx));
+      add(im, mat.material);
     }
     if (dropped) console.warn('walkthrough: could not merge', dropped, 'meshes');
+    mem('drawn');
+    stats = { merged: byMat.size, instancedMeshes: instanced.size, collisionTris };
 
     views.forEach((v, i) => viewsEl.add(new Option(v.name, i)));
     const start = Math.max(0, views.findIndex((v) => v.key === document.body.dataset.start));
@@ -381,7 +450,7 @@ new GLTFLoader().load(url, async (gltf) => {
     sceneReady = true;
     progress(texTotal ? 92 + 8 * texDone / texTotal : 92);
     finishIfReady();
-    window.__walk = { camera, views, goTo, scene, meshCount: meshes.length, dropped }; // for automated checks
+    window.__walk = { camera, views, goTo, scene, meshCount: meshes.length, dropped, stats }; // for automated checks
     let last = performance.now();
     renderer.setAnimationLoop((now) => {
       step(Math.min(0.05, (now - last) / 1000));
