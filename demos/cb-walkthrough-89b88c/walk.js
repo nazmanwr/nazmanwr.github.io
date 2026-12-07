@@ -387,6 +387,7 @@ function makeMaterial(def) {
     m.normalMap.channel = 1;
     m.normalScale.set(def.normalScale, -def.normalScale); // Unreal normal maps are DirectX style (green down)
   }
+  if (def.height) reliefMaterial(m, def);
   if (def.glass) { m.transparent = true; m.opacity = Math.max(def.opacity, 0.15); m.depthWrite = false; }
   // Glow (materials.json "glow": strength): the surface lights up in its own colours, texture included.
   if (def.glow) {
@@ -397,16 +398,67 @@ function makeMaterial(def) {
   return m;
 }
 
-// Ceramic: a glazed coat over the unchanged texture and colour.
-function ceramicMaterial(def) {
+// Relief (displacement): the height map shifts the texture as it would be seen on the real
+// raised tiles and recessed grout (parallax occlusion: the grout hides behind the tile edges as you
+// walk past), and its normal map makes every tile edge catch the lamps. Real geometry for 3 mm grout
+// would need millions of triangles; this gives the same look at a few texture reads per pixel.
+const RELIEF_GLSL = /* glsl */ `
+uniform sampler2D reliefMap;
+uniform float reliefDepth; // metres
+vec2 reliefUv(vec2 uv) {
+  vec3 p = -vViewPosition;
+  vec3 q0 = dFdx(p), q1 = dFdy(p);
+  vec2 st0 = dFdx(uv), st1 = dFdy(uv);
+  vec3 N = normalize(cross(q0, q1));
+  vec3 V = normalize(vViewPosition);
+  if (dot(N, V) < 0.0) N = -N;
+  vec3 q1perp = cross(q1, N), q0perp = cross(N, q0);
+  float det = dot(q0, q1perp);
+  float fade = 1.0 - smoothstep(4.0, 9.0, length(p));
+  if (abs(det) < 1e-14 || fade <= 0.0) return uv;
+  vec3 gu = (q1perp * st0.x + q0perp * st1.x) / det; // how u and v change per metre on the surface
+  vec3 gv = (q1perp * st0.y + q0perp * st1.y) / det;
+  vec2 dir = -vec2(dot(gu, V), dot(gv, V)) / max(dot(N, V), 0.3) * reliefDepth * fade;
+  const int STEPS = 10;
+  float layer = 1.0 / float(STEPS), d = 0.0, gap = 0.0, prevGap = 0.0;
+  vec2 cur = uv, prev = uv;
+  for (int i = 0; i <= STEPS; i++) {
+    gap = (1.0 - textureGrad(reliefMap, cur, st0, st1).r) - d; // surface depth below the ray here
+    if (gap <= 0.0) break;
+    prev = cur; prevGap = gap; d += layer; cur = uv + dir * d;
+  }
+  return gap <= 0.0 && prevGap > 0.0 ? mix(prev, cur, prevGap / (prevGap - gap)) : cur;
+}
+`;
+function reliefMaterial(m, def) {
+  m.normalMap = tex(def.reliefNormal, false); // OpenGL style, same UVs as the colour map
+  m.normalScale.set(1, 1);
+  const height = tex(def.height, false);
+  m.customProgramCacheKey = () => 'relief';
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.reliefMap = { value: height };
+    sh.uniforms.reliefDepth = { value: def.depth };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', RELIEF_GLSL + 'void main() {\n\tvec2 reliefUvP = reliefUv( vMapUv );')
+      .replace('#include <map_fragment>', THREE.ShaderChunk.map_fragment.replaceAll('vMapUv', 'reliefUvP'))
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replaceAll('vNormalMapUv', 'reliefUvP'));
+  };
+}
+
+// A clear coat over the unchanged texture and colour (ceramic glaze, lacquer).
+function coatedMaterial(def, coat, coatRough, rough) {
   const base = makeMaterial(def);
   const m = new THREE.MeshPhysicalMaterial();
   THREE.MeshStandardMaterial.prototype.copy.call(m, base);
   m.defines = { STANDARD: '', PHYSICAL: '' }; // the standard copy resets these
-  m.clearcoat = 1; m.clearcoatRoughness = 0.06;
-  m.roughness = Math.min(m.roughness, 0.35);
+  m.clearcoat = coat; m.clearcoatRoughness = coatRough;
+  if (rough !== undefined) m.roughness = rough;
   return m;
 }
+// Ceramic: matt glaze, only a soft sheen.
+const ceramicMaterial = (def) => coatedMaterial(def, 0.2, 0.6, Math.max(def.rough ?? 0.7, 0.7));
+// Lacquer: def.lacquer is the sheen (0.2 = 20% matt lacquer): a thin satin coat, mostly matt.
+const lacquerMaterial = (def) => coatedMaterial(def, 0.35 + def.lacquer, 0.75 - def.lacquer);
 
 /* --- Night lights ----------------------------------------------------------- */
 // Every lamp in the model (Unreal's downlights and table spots, pendants, glowing materials) is a
@@ -538,7 +590,7 @@ new GLTFLoader().load(url, async (gltf) => {
       const def = mats[src.name];
       const key = def ? 'n:' + src.name : src.uuid;
       if (!materials.has(key)) {
-        const material = def ? (def.ceramic ? ceramicMaterial(def) : makeMaterial(def)) : src;
+        const material = def ? (def.ceramic ? ceramicMaterial(def) : def.lacquer ? lacquerMaterial(def) : makeMaterial(def)) : src;
         // Unreal's lamp materials carry physical strengths (thousands of nits); on screen a few
         // times white is enough to read as a lamp and bloom.
         if (!def && material.emissiveIntensity > 4) {
@@ -607,7 +659,7 @@ new GLTFLoader().load(url, async (gltf) => {
     sceneReady = true;
     progress(texTotal ? 92 + 8 * texDone / texTotal : 92);
     finishIfReady();
-    window.__walk = { camera, views, goTo, scene, meshCount: meshes.length, dropped, stats }; // for automated checks
+    window.__walk = { camera, views, goTo, look: (y, p) => { yaw = y; pitch = p; }, scene, meshCount: meshes.length, dropped, stats }; // for automated checks
     let last = performance.now();
     renderer.setAnimationLoop((now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
