@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Interior walkthrough</title>
+
+<!-- Unlisted demo: keep it out of search results. -->
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+
+<link rel="stylesheet" href="/assets/css/model-viewer.css">
+<link rel="icon" href="/assets/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/assets/img/icon-180.png">
+
+<meta name="theme-color" content="#12110e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+
+<style>
+  #stage { touch-action: none; }
+  #stage canvas { cursor: grab; }
+  #stage canvas:active { cursor: grabbing; }
+  #views { font: inherit; cursor: pointer; }
+</style>
+
+<!-- The vendored copy of three r160, shared with the other model demos. -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "/assets/vendor/three/build/three.module.js",
+    "three/addons/": "/assets/vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+
+<body data-model="model.glb?v=1" data-start="Scene_6">
+
+<a class="pill" id="back-to-demos" href="/demos/">&#8592; Demos</a>
+<p class="title">Interior walkthrough</p>
+
+<div id="stage">
+  <div id="loader">
+    <p class="status">Loading the apartment…</p>
+  </div>
+  <div id="error" hidden>
+    <h2>Can’t load the walkthrough</h2>
+    <p class="message"></p>
+  </div>
+</div>
+
+<div class="controls">
+  <select class="pill" id="views" aria-label="Go to view"></select>
+</div>
+<p class="hint" id="hint">W A S D or arrow keys to walk · drag to look around</p>
+
+<script type="module" src="walk.js"></script>
+
+</body>
+</html>

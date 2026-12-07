@@ -174,6 +174,15 @@
       "slug": "crust-and-beans-coffee-shop-f11950",
       "date": "2026-11-29",
       "notes": "Textured 3D model in SketchUp style, edges on. Drag to orbit, pinch to zoom. 86 MB and 4.2M triangles: open it once on wifi well before the meeting."
+    },
+    {
+      "title": "Interior walkthrough",
+      "title_bn": "অভ্যন্তর ভ্রমণ",
+      "client": "Nazm Anwr",
+      "type": "app",
+      "slug": "interior-walkthrough-92506a",
+      "date": "2026-12-07",
+      "notes": "Walk through the apartment in the browser — WASD or arrow keys on a computer, hold and slide on a phone. Under 100 MB: open it once on wifi before the meeting."
     }
   ]
 }
