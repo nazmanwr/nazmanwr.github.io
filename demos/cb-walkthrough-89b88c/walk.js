@@ -346,7 +346,8 @@ const matsReady = fetch(document.body.dataset.materials).then((r) => r.json()).t
 new GLTFLoader().load(url, async (gltf) => {
   await matsReady;
   progress(90);
-  setTimeout(() => {
+  setTimeout(() => { try { build(); } catch (err) { showError(err); } }, 30);
+  function build() {
     const root = gltf.scene;
     root.updateMatrixWorld(true);
 
@@ -457,13 +458,23 @@ new GLTFLoader().load(url, async (gltf) => {
       last = now;
       renderer.render(scene, camera);
     });
-  }, 30);
+  }
 }, (e) => {
-  const total = e.total || modelSize;
+  // The loader counts unpacked bytes; a gzipped response's Content-Length is the packed size
+  // (22 of 49 MB for C&B), so the page's own uncompressed size comes first.
+  const total = modelSize || e.total;
   if (total) progress(Math.min(89, 90 * e.loaded / total));
-}, (err) => {
+}, showError);
+
+function showError(err) {
   loaderEl.hidden = true;
   const box = document.getElementById('error');
   box.hidden = false;
   box.querySelector('.message').textContent = String(err && err.message || err);
+}
+addEventListener('unhandledrejection', (e) => { if (!window.__walk) showError(e.reason); });
+addEventListener('error', (e) => { if (!window.__walk) showError(e.error || e.message); });
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  showError('The phone’s graphics memory ran out. Close other apps and reload the page.');
 });
