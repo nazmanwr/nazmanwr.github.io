@@ -1,0 +1,1965 @@
+<meta charset="utf-8">
+<title>Square Kufic Maker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;500&family=Noto+Naskh+Arabic:wght@400;500&display=swap">
+<style>
+/* Layout: a working bench — controls in a narrow left rail, the artwork plate filling the right; letter editor below. */
+:root{
+  --bg:#ECEEEA; --surface:#F7F8F5; --ink:#15191C; --muted:#56605B; --line:#CBD1CB;
+  --accent:#1E4F8F; --accent-ink:#FFFFFF; --warn:#B4462B; --focus:#1E4F8F;
+  --f-display:"Reem Kufi","IBM Plex Sans",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-script:"IBM Plex Sans","Noto Sans Bengali","Noto Naskh Arabic",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101315; --surface:#171B1E; --ink:#E6E8E3; --muted:#9AA39E; --line:#2C3337;
+  --accent:#86ABE6; --accent-ink:#0D1522; --warn:#E8907A; --focus:#86ABE6; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101315; --surface:#171B1E; --ink:#E6E8E3; --muted:#9AA39E; --line:#2C3337;
+  --accent:#86ABE6; --accent-ink:#0D1522; --warn:#E8907A; --focus:#86ABE6; color-scheme:dark}
+[hidden]{display:none!important}
+html,body{height:auto}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font:700 clamp(26px,4vw,36px)/1.1 var(--f-display);margin:0;letter-spacing:.01em;text-wrap:balance}
+header p{margin:0;color:var(--muted);max-width:62ch}
+main{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.label{font:500 11px/1.2 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+textarea{font:20px/1.5 var(--f-script);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:10px;min-height:110px;resize:vertical;width:100%;box-sizing:border-box}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+button,.seg label{font:500 13px/1 var(--f-body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.seg input:focus-visible+span{outline:2px solid var(--focus);outline-offset:2px}
+.chip{font-family:var(--f-script);font-size:14px}
+.seg{display:flex;flex-wrap:wrap;gap:0}
+.seg label{display:flex;align-items:center;gap:6px;border-radius:0;margin-left:-1px}
+.seg label:first-child{border-radius:4px 0 0 4px;margin-left:0}
+.seg label:last-child{border-radius:0 4px 4px 0}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--accent);color:var(--accent-ink);border-color:var(--accent);position:relative;z-index:1}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.row label{display:flex;align-items:center;gap:6px;font-size:14px}
+select,input[type=number]{font:14px var(--f-body);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px 8px}
+input[type=number]{width:72px}
+input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:4px;background:none}
+.stage{display:flex;flex-direction:column;gap:12px;min-width:0}
+.plate{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;justify-content:center;align-items:center;min-height:320px;overflow:auto}
+#art{display:block;max-width:100%;height:auto;image-rendering:pixelated}
+#art.editing{cursor:crosshair;touch-action:none;outline:2px dashed var(--accent);outline-offset:4px}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.meta{font:13px/1.4 var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:4px 18px}
+.meta b{color:var(--ink);font-weight:500}
+.warn{color:var(--warn)}
+.exports{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.note{font-size:13px;color:var(--muted);margin:0;max-width:70ch}
+#dxfBox textarea{font:12px/1.4 var(--f-mono);min-height:140px}
+section.editor{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.ed-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.ed-head h2{font:700 22px/1.2 var(--f-display);margin:0}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,520px);gap:20px}
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.canvas-wrap{overflow-x:auto;max-width:100%;scrollbar-width:none}
+.canvas-wrap::-webkit-scrollbar{display:none}
+.grid-frame{display:grid;grid-template-columns:auto minmax(0,max-content) auto;gap:6px;align-items:center;justify-items:center;justify-content:start;width:fit-content;max-width:100%}
+.step-row button{flex:1 1 140px;padding:12px 14px;font-family:var(--f-script)}
+.ed-scroll{width:100%;margin:4px 0 0;accent-color:var(--accent);height:28px}
+.plus{width:34px;height:34px;padding:0;border-radius:50%;font:600 20px/1 var(--f-body);display:grid;place-items:center}
+.pm{display:flex;gap:6px}
+.pm-v{flex-direction:column}
+kbd{font:12px var(--f-mono);border:1px solid var(--line);border-radius:3px;padding:1px 4px;background:var(--bg)}
+#edFind{font:16px var(--f-script);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px 8px;width:100%;box-sizing:border-box}
+@media (max-width:860px){.ed{grid-template-columns:minmax(0,1fr)}}
+.glyphs{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;align-content:start;min-width:0}
+.gbtn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;font:13px/1.2 var(--f-script)}
+.gbtn canvas{display:block}
+.gbtn[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.gbtn small{font:10px/1.2 var(--f-mono);color:var(--muted)}
+.gbtn.edited small{color:var(--accent)}
+.edit-pane{display:flex;flex-direction:column;gap:10px;min-width:0}
+#edCanvas{touch-action:none;cursor:crosshair;display:block;border:1px solid var(--line)}
+.gbtn,#edCanvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.ctx{position:fixed;z-index:50;min-width:180px;display:flex;flex-direction:column;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 28px rgb(0 0 0 / .22)}
+.ctx button{border:0;border-radius:4px;background:none;text-align:left;padding:12px 14px;font:15px/1.2 var(--f-script)}
+.ctx button:hover:not(:disabled),.ctx button:focus-visible{background:var(--accent);color:var(--accent-ink)}
+.ctx button:disabled{color:var(--muted);cursor:default}
+.edit-title{font:500 18px/1.3 var(--f-script)}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Square Kufic Maker</h1>
+    <p>Type in Bangla or English. Every stroke and every gap is exactly one grid cell.</p>
+  </header>
+
+  <main>
+    <section class="panel" aria-label="Text and layout">
+      <div class="field">
+        <label class="label" for="txt">Text</label>
+        <textarea id="txt" dir="auto" spellcheck="false"></textarea>
+        <div class="chips" aria-label="Examples">
+          <button class="chip" type="button" data-ex="আমার সোনার বাংলা&#10;আমি তোমায় ভালোবাসি" data-mode="rows">আমার সোনার বাংলা</button>
+          <button class="chip" type="button" data-ex="NAZM ANWR&#10;STUDIO 2026" data-mode="rows">NAZM ANWR</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Layout</span>
+        <div class="seg" role="radiogroup" aria-label="Layout">
+          <label><input type="radio" name="mode" id="modeRows" value="rows" checked><span>Lines</span></label>
+          <label><input type="radio" name="mode" id="modeRings" value="rings"><span>Square rings</span></label>
+        </div>
+      </div>
+
+      <div class="field" id="rowsOpts">
+        <span class="label">Lines</span>
+        <div class="row">
+          <label for="lines">Lines <select id="lines"><option value="-1" selected>As typed</option><option value="0">Auto (square)</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option></select></label>
+        </div>
+      </div>
+
+      <div class="field" id="ringOpts">
+        <span class="label">Rings</span>
+        <div class="row">
+          <label for="center">Centre <select id="center"><option value="spiral">Square spiral</option><option value="block">Solid square</option><option value="empty">Empty</option></select></label>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Letters</span>
+        <div class="row">
+          <label><input type="checkbox" id="join" checked> Join letters</label>
+          <label for="gap">Word gap <select id="gap"><option value="1">1 cell</option><option value="3" selected>3 cells</option></select></label>
+          <label><input type="checkbox" id="frame"> Frame</label>
+          <label><input type="checkbox" id="dots" checked> Dots</label>
+          <label><input type="checkbox" id="justify"> Stretch lines to equal width</label>
+          <label><input type="checkbox" id="fill"> Fill empty space</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Colours</span>
+        <div class="row">
+          <label for="ink">Ink <input type="color" id="ink" value="#1a1a1a"></label>
+          <label for="paper">Paper <input type="color" id="paper" value="#ffffff"></label>
+          <label><input type="checkbox" id="grid"> Show grid</label>
+        </div>
+      </div>
+    </section>
+
+    <section class="stage" aria-label="Artwork">
+      <div class="plate"><canvas id="art" width="600" height="600" aria-label="Kufic artwork"></canvas></div>
+      <div class="meta" id="meta"></div>
+      <div class="exports">
+        <button type="button" class="primary" id="dlSvg">Save SVG</button>
+        <button type="button" id="dlPng">Save PNG</button>
+        <button type="button" id="dlDxf">Save DXF</button>
+        <span class="row" style="gap:6px">
+          <label for="fontName" style="font-size:14px">Font</label>
+          <input type="text" id="fontName" value="Square Kufic" maxlength="40" style="width:130px;font:14px var(--f-body);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px 8px">
+          <select id="fontFmt" aria-label="Font format"><option value="ttf">.ttf</option><option value="otf">.otf</option></select>
+          <button type="button" id="dlFont">Save font</button>
+        </span>
+        <button type="button" id="touch" aria-pressed="false">Touch up cells</button>
+        <button type="button" id="touchClear" hidden>Clear touch-ups</button>
+        <button type="button" id="goEdit">Edit letters</button>
+        <label for="cellmm" class="row" style="gap:6px;font-size:14px">Cell size <input type="number" id="cellmm" value="10" min="0.1" step="0.5"> mm</label>
+      </div>
+      <p class="note" id="saveNote" hidden></p>
+      <p class="note">Save font makes a Unicode font from your letters: type Bangla or English in any app and it comes out in your grid letters, with conjuncts, রেফ, র-ফলা, য-ফলা and the vowel signs placed by the font's Bengali rules.</p>
+      <div class="field" id="dxfBox" hidden>
+        <label class="label" for="dxfText">DXF text (save as a .dxf file)</label>
+        <textarea id="dxfText" readonly></textarea>
+        <div><button type="button" id="copyDxf">Copy DXF</button></div>
+      </div>
+      <p class="note">Dots sit on the grid like strokes: one cell, with a one-cell gap around them. Letters on the baseline stretch at their joins (kashida) so every line fills the square. Bangla joins along the headline (matra). SVG and DXF are traced outlines, ready for CAD, laser or CNC.</p>
+      <p class="note">Fill empty space draws one-cell maze strokes into any gap wider than one cell, so the square reads as solid and void in equal measure. To finish a piece by hand, turn on Touch up cells and click or drag on the artwork; your touch-ups go into every export and stay until you change the text or layout.</p>
+    </section>
+  </main>
+
+  <section class="editor" id="editor" aria-label="Letter editor">
+    <div class="ed-head">
+      <h2>Letter editor</h2>
+      <p class="note">Pick a letter, then click cells on its grid. The artwork above updates when you finish each stroke, and your letters stay saved in this browser.</p>
+    </div>
+    <div class="ed">
+      <div class="field">
+        <label class="label" for="edFind">Find a letter</label>
+        <input id="edFind" type="text" dir="auto" placeholder="Type ب or ক or A" autocomplete="off">
+        <div class="seg" role="radiogroup" aria-label="Script">
+          <label><input type="radio" name="edScript" value="bn" checked><span>Bangla</span></label>
+          <label><input type="radio" name="edScript" value="la"><span>English</span></label>
+        </div>
+        <div class="glyphs" id="glyphs"></div>
+      </div>
+      <div class="edit-pane">
+        <div class="edit-title" id="edTitle">Pick a letter</div>
+        <div class="grid-frame">
+          <span></span>
+          <div class="pm"><button type="button" class="plus" id="addT" title="Add a row on top" aria-label="Add a row on top">+</button><button type="button" class="plus" id="remT" title="Remove the top row" aria-label="Remove the top row">−</button></div>
+          <span></span>
+          <div class="pm pm-v"><button type="button" class="plus" id="addL" title="Add a column on the left" aria-label="Add a column on the left">+</button><button type="button" class="plus" id="remL" title="Remove the left column" aria-label="Remove the left column">−</button></div>
+          <div class="canvas-wrap"><canvas id="edCanvas" width="300" height="300" aria-label="Letter grid"></canvas></div>
+          <div class="pm pm-v"><button type="button" class="plus" id="addR" title="Add a column on the right" aria-label="Add a column on the right">+</button><button type="button" class="plus" id="remR" title="Remove the right column" aria-label="Remove the right column">−</button></div>
+          <span></span>
+          <div class="pm"><button type="button" class="plus" id="addB" title="Add a row at the bottom" aria-label="Add a row at the bottom">+</button><button type="button" class="plus" id="remB" title="Remove the bottom row" aria-label="Remove the bottom row">−</button></div>
+          <span></span>
+          <span></span><input type="range" id="edScroll" class="ed-scroll" min="0" max="0" value="0" step="1" aria-label="Move the grid left or right" hidden><span></span>
+        </div>
+        <div class="exports step-row">
+          <button type="button" id="edPrev">← Previous</button>
+          <button type="button" id="edNext" class="primary">Next →</button>
+        </div>
+        <div class="exports">
+          <button type="button" id="edUndo">Undo</button>
+          <button type="button" id="edRedo">Redo</button>
+          <button type="button" id="edCopy">Copy letter</button>
+          <button type="button" id="edPaste" disabled>Paste letter</button>
+          <button type="button" id="edClear">Clear letter</button>
+          <button type="button" id="edReset">Reset to original</button>
+        </div>
+        <p class="note"><kbd>Ctrl</kbd>+<kbd>C</kbd> copy letter, <kbd>Ctrl</kbd>+<kbd>V</kbd> paste into the letter you are editing, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo.</p>
+        <p class="note" id="edClipNote" aria-live="polite"></p>
+        <div class="field">
+          <p class="note" id="cloudNote">Your letters are saved in this browser.</p>
+          <label class="label" for="edJson">Your letters (JSON, to move them to another device)</label>
+          <textarea id="edJson" spellcheck="false" style="font:12px/1.4 var(--f-mono);min-height:80px"></textarea>
+          <div class="exports"><button type="button" id="copyJson">Copy</button><button type="button" id="applyJson">Apply pasted letters</button><button type="button" id="clearJson">Reset all letters</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+'use strict';
+/* ---------- Glyph set: 7 rows, '#' solid, '.' void, rows bottom-aligned when shorter ---------- */
+const GMAX = 9, BASE0 = 6;  // standard letter: rows 0-6 body (baseline row 6), rows 7-8 dots below
+let BASE = 6, GTOP = 0;     // per layout: baseline row in a band, and extra rows above the standard top
+let GH = 7, LH = 8;
+const DEF = {
+  // Arabic (shapes per joining form; dots omitted)
+  'ar.alef':'#/#/#/#/#/#/#',
+  'ar.tooth':'#/#/#',
+  'ar.beh.f':'#...#/#...#/#####',
+  'ar.noon.f':'...../...../#.#.#/#...#/#...#/#...#/#####/...../.....',
+  'ar.yeh.f':'......./......./..###../#.#..../#.###../#...#../#####../......./..#.#..',
+  'ar.hah.i':'#####/....#/#####',
+  'ar.hah.f':'#####/....#/#####/#..../#####',
+  'ar.dal':'..#/..#/###',
+  'ar.reh':'#../#../###',
+  'ar.seen.i':'#.#.#/#.#.#/#####',
+  'ar.seen.f':'#...#.#.#/#...#.#.#/#########',
+  'ar.sad.i':'..###/#.#.#/#####',
+  'ar.sad.f':'....###/#...#.#/#######',
+  'ar.tah':'#../#../#../#../###/#.#/###',
+  'ar.ain.i':'#.#/#.#/###/#.#/###',
+  'ar.ain.f':'#.#/#.#/###/#.#/###',
+  'ar.feh.i':'###/#.#/###/..#/###',
+  'ar.feh.f':'....###/....#.#/#...###/#.....#/#######',
+  'ar.qaf.i':'###/#.#/###/..#/###',
+  'ar.qaf.f':'..###/..#.#/#.###/#...#/#####',
+  'ar.kaf.i':'#####/....#/....#/....#/....#/....#/#####',
+  'ar.kaf.f':'#####/....#/....#/....#/#...#/#...#/#####',
+  'ar.lam.i':'#/#/#/#/#/#/#',
+  'ar.lam.f':'..#/..#/..#/..#/..#/#.#/###',
+  'ar.lamalef':'#.#/#.#/#.#/#.#/#.#/#.#/###',
+  'ar.meem.i':'###/#.#/###',
+  'ar.meem.f':'###/#.#/###',
+  'ar.heh':'#####/#...#/#.#.#/#.#.#/#####',
+  'ar.waw':'###/#.#/###/#../###',
+  'ar.hamza':'###/#../###',
+  'ar.tatweel':'#',
+  // Bangla (headline / matra on the top row)
+  'bn.অ':'#########/........./#.#####.#/#.#.#.#.#/#.###.#.#/#.....###/#######.#/........./.........',
+  'bn.আ':'#########.#/........###/#.#####.#.#/#.#.#.#.#.#/#.###.#.#.#/#.....###.#/#######.#.#/.........../...........',
+  'bn.ই':'####./...#./####./#.#../###../..#../#####/...../.....',
+  'bn.ঈ':'####../...#../####../#.#.../###.#./..###./###.##/....../......',
+  'bn.উ':'####./...#./#####/..#../#.###/#...#/#####/...../.....',
+  'bn.ঊ':'..####./.....#./..#####/....#../#.#.###/###...#/..#####/......./.......',
+  'bn.ঋ':'#.....#/##....#/..###.#/.#..#.#/#...#.#/#...###/#####.#/......./.......',
+  'bn.এ':'..###/..#.#/..###/....#/....#/#..##/###.#/...../.....',
+  'bn.ঐ':'..###.#/..#.#.#/..###.#/....###/....#../#..##../###.#../......./.......',
+  'bn.ও':'#####/#.#.#/###.#/....#/..###/#...#/#####/...../.....',
+  'bn.ঔ':'#####.#/#.#.#.#/###.#.#/....###/..###../#...#../#####../......./.......',
+  'bn.ক':'######./....#../..#####/.#..#.#/#...#.#/#...#../#####../......./.......',
+  'bn.খ':'.####.#/..#.#.#/###.#.#/....#.#/#####.#/#.....#/#######/......./.......',
+  'bn.গ':'#####/..#.#/..#.#/#.#.#/###.#/....#/....#/...../.....',
+  'bn.ঘ':'..####/.#...#/#....#/##...#/..#..#/.#...#/######/....../......',
+  'bn.ঙ':'......./#.###../#.#.#.#/#######/......#/#.....#/#######/......./.......',
+  'bn.চ':'#####/#..../####./#...#/#...#/#...#/####./...../.....',
+  'bn.ছ':'.#######./..#....../..#####../..#.#.#../..###.#../......#../..######./........./.........',
+  'bn.জ':'#######/......./#.#####/#.#...#/#.###.#/#...#.#/#####.#/......./.......',
+  'bn.ঝ':'#######/......./..###.#/.#..#.#/#...#.#/#...###/#####.#/......./.......',
+  'bn.ঞ':'..###..../..#.#.##./..###..#./....####./....#..#./#..##.##./###.#..../........./.........',
+  'bn.ট':'####./...#./####./#..../#.##./#..#./####./...../.....',
+  'bn.ঠ':'.#.../..#../###../#..#./#..#./#..#./####./...../.....',
+  'bn.ড':'#####/..#../#.#../#.###/#...#/#...#/#####/...../.....',
+  'bn.ঢ':'####./#..../#..../#.##./#..#./#..#./####./...../.....',
+  'bn.ণ':'...#./####./#..#./#..#./##.#./...#./...#./...../.....',
+  'bn.ত':'#####/...../#.###/#.#.#/#.###/#...#/#####/...../.....',
+  'bn.থ':'###.#/#.#.#/###.#/..#.#/###.#/#...#/#####/...../.....',
+  'bn.দ':'####./#..../#..../#.##./##.#./...#./...#./...../.....',
+  'bn.ধ':'##.../#..../#.###/.#..#/#...#/#...#/#####/...../.....',
+  'bn.ন':'####/...#/####/#..#/#..#/...#/...#/..../....',
+  'bn.প':'###.#/#.###/#.#.#/#.#.#/###.#/....#/....#/...../.....',
+  'bn.ফ':'#####../#....../.#..###/..#.#.#/.#..#.#/#...#../#####../......./.......',
+  'bn.ব':'#####/....#/..###/.#..#/#...#/#...#/#####/...../.....',
+  'bn.ভ':'#######/......./#.###.#/#.#.#.#/#.#####/#.....#/#######/......./.......',
+  'bn.ম':'#####/#...#/##..#/..#.#/#####/#.#.#/###.#/...../.....',
+  'bn.য':'#####/#...#/.#..#/..#.#/.#..#/#...#/#####/...../.....',
+  'bn.র':'#####/....#/..###/.#..#/#...#/#...#/#####/...../..#..',
+  'bn.ল':'#####/....#/#####/#.#.#/#.#.#/#...#/....#/...../.....',
+  'bn.শ':'#####.#/..#..##/#.#.#.#/#####.#/......#/......#/......#/......./.......',
+  'bn.ষ':'#####/#...#/.#..#/..###/.#..#/#...#/#####/...../.....',
+  'bn.স':'#####/#...#/.##.#/..###/#.#.#/###.#/....#/...../.....',
+  'bn.হ':'#####/#.#.#/###.#/....#/#####/#..../#####/...../.....',
+  'bn.ৎ':'#####/#.#.#/#.###/#..../####./...#./...#./...../.....',
+  // Bangla digits and signs
+  'bn.০':'.../.../###/#.#/#.#/#.#/###',
+  'bn.১':'#####/#...#/###.#/....#/....#/....#/....#',
+  'bn.২':'###../..#../###../#..../#####/....#/....#',
+  'bn.৩':'#####/....#/..###/....#/#####/#..../#####',
+  'bn.৪':'.../.../###/#.#/###/#.#/###',
+  'bn.৫':'...../...../#####/#.#.#/#.#.#/#...#/#####',
+  'bn.৬':'#####/....#/###.#/#.#.#/#.###/#..../#####',
+  'bn.৭':'#...#/#...#/#...#/#...#/#####/....#/....#',
+  'bn.৮':'#####/#...#/#...#/#...#/#...#/#...#/#...#',
+  'bn.৯':'#####/#...#/#.###/#.#../###../..#../..###',
+  'bn.ঁ':'^4|..#../...../#...#/#...#/...../...../...../...../...../...../...../...../.....',
+  'bn.্':'.../.../.../.../.../.../.../.../#../#../###',
+  'bn.।':'././#/#/#/#/#',
+  'bn.॥':'.../.../#.#/#.#/#.#/#.#/#.#',
+  'bn.\u09BC':'././././././././#',
+  'bn.৳':'#.###/#.#../###../..#../..#../..#../..###',
+  'bn.ঽ':'.../.../###/..#/###/#../###',
+  'bn.ং':'###/#.#/###/.../###/..#/..#/.../...',
+  'bn.ঃ':'###/#.#/###/.../###/#.#/###/.../...',
+  'bn.া':'#/#/#/#/#/#/#',
+  // ি ী: stem plus an arc above the headline that reaches over the consonant; ু ূ ৃ: hang below the baseline
+  'bn.ি':'^2|#####/#..../#..../#..../#..../#..../#..../#..../#..../...../.....',
+  'bn.ী':'^4|#####/#...#/###.#/....#/....#/....#/....#/....#/....#/....#/....#/...../.....',
+  'bn.ু':'.../.../.../.../.../.../.../.../###/##.',
+  'bn.ূ':'..../..../..../..../..../..../..../..../#.##/###.',
+  'bn.ৃ':'.../.../.../.../.../.../.../.#./#../.#./..#',
+  'bn.ে':'.#/#./#./#./#./#./##/../..',
+  'bn.ৈ':'^4|#.../##../.#../..#./..##/..#./..#./..#./..#./..#./..##/..../....',
+  'bn.ৗ':'^4|#.../#.../.##./..#./####/..#./..#./..#./..#./..#./..#./..../....',
+  // য-ফলা after the consonant, র-ফলা under it, রেফ above it
+  'bn.্য':'###/..#/..#/..#/..#/..#/###',
+  'bn.্র':'.../.../.../.../.../.../.../.../###',
+  'bn.র্':'^2|###/#../.../.../.../.../.../.../.../.../...',
+  // English capitals
+  'la.A':'^4|......./......./......./......./###.###/#.....#/###.#.#/#...#.#/#.###.#/#.#.#.#/#.#.#.#/#.#...#/#.#.###/#.#.#.#/#.#.###',
+  'la.B':'###../#.#../#####/#...#/#...#/#...#/#####',
+  'la.C':'#####/#..../#..../#..../#..../#..../#####',
+  'la.D':'###../#.#../#.###/#...#/#...#/#...#/#####',
+  'la.E':'#####/#..../#..../#..../#####/#..../#####',
+  'la.F':'#####/#..../#..../#..../#####/#..../#....',
+  'la.G':'#####/#..../#..../#..../#.###/#...#/#####',
+  'la.H':'#...#/#...#/#...#/#...#/#####/#...#/#...#',
+  'la.I':'#/#/#/#/#/#/#',
+  'la.J':'....#/....#/....#/....#/....#/#...#/#####',
+  'la.K':'#...#/#...#/#.###/#.#../#####/#...#/#...#',
+  'la.L':'#..../#..../#..../#..../#..../#..../#####',
+  'la.M':'#####/#.#.#/#.#.#/#.#.#/#.#.#/#.#.#/#.#.#',
+  'la.N':'#####/#...#/#...#/#...#/#...#/#...#/#...#',
+  'la.O':'#####/#...#/#...#/#...#/#...#/#...#/#####',
+  'la.P':'#####/#...#/#...#/#...#/#####/#..../#....',
+  'la.Q':'#####/#...#/#...#/#...#/#.#.#/#.#.#/#####',
+  'la.R':'#####/#...#/#...#/#...#/#####/#.#../#.###',
+  'la.S':'#####/#..../#####/....#/....#/....#/#####',
+  'la.T':'#####/..#../..#../..#../..#../..#../..#..',
+  'la.U':'#...#/#...#/#...#/#...#/#...#/#...#/#####',
+  'la.V':'#...#/#...#/#...#/#...#/###.#/..#.#/..###',
+  'la.W':'#.#.#/#.#.#/#.#.#/#.#.#/#.#.#/#.#.#/#####',
+  'la.X':'#...#/#...#/#####/..#../#####/#...#/#...#',
+  'la.Y':'#...#/#...#/#####/..#../..#../..#../..#..',
+  'la.Z':'#####/....#/..###/..#../###../#..../#####',
+  // Digits (used for Western, Bangla and Arabic-Indic numerals)
+  'nu.0':'#####/#...#/#.#.#/#.#.#/#.#.#/#...#/#####',
+  'nu.1':'###/..#/..#/..#/..#/..#/..#',
+  'nu.2':'#####/....#/....#/....#/#####/#..../#####',
+  'nu.3':'#####/....#/..###/....#/....#/....#/#####',
+  'nu.4':'#...#/#...#/#...#/#...#/#####/....#/....#',
+  'nu.5':'#####/#..../#..../#..../#####/....#/#####',
+  'nu.6':'#####/#..../#..../#..../#####/#...#/#####',
+  'nu.7':'#####/....#/....#/....#/....#/....#/....#',
+  'nu.8':'#####/#...#/#...#/#...#/#####/#...#/#####',
+  'nu.9':'#####/#...#/#...#/#...#/#####/....#/#####',
+  // conjuncts and other letters drawn in the editor (from your account, 2026-10-21)
+  'bn.ক্ক':'######./....#../..#####/.#..#.#/#...#.#/#...#../#####../..#.###/.#..#.#/#...#.#/#####..',
+  'bn.ক্ট':'^3|..#........../..#####....../......#....../########...../....#......../..#####....../.#..#.#....../#...#.#....../#...#......../#####.##...../....#..#...../....####...../............./............./.............',
+  'bn.ক্ত':'#####../#.#.#../###.###/....#.#/..###.#/#...#../#####../......./.......',
+  'bn.ক্ষ':'###.###../#.#.#.#../#########/.#.#..#.#/.###..#../...#..#../....###../........./.........',
+  'bn.ক্স':'#########..../....#...#..../..#####.#..../.#..#.#.#..../#...#.#.#..../#...#...#..../#####...#..../........#..../#.....###..../######..#....',
+  'bn.গ্ধ':'######../..#.#.../..#.#.../#.#.#.../###.#.../....#.../...##.../..#.###./.#..#.#./.####.#./......#.',
+  'bn.গ্ন':'######./..#.#../..#.#../#.#.#../###.#../....#../.####../.#..#../.#..#../....#..',
+  'bn.ঙ্ক':'###.#.#/..#.#.#/#######/#.#.#../###.#../....#../..#####/.#..#.#/#...#.#/#####..',
+  'bn.ঙ্গ':'#######/#.#..../###.#.#/..#.###/####.../#..#..#/#..####/......./.......',
+  'bn.চ্চ':'#########/#...#..../###.####./#..##...#/#..##...#/###.#...#/....####./........./.........',
+  'bn.চ্ছ':'##########./#...#....../###.#####../#..##.#.#../#..####.#../###.....#../....######./.........../...........',
+  'bn.জ্জ':'############/............/#.####.#####/#.#..#.#...#/#.##.#.###.#/#..#.#...#.#/####.#####.#/............/............',
+  'bn.জ্ঞ':'########/......../#.###.##/#.#....#/#.######/#...#..#/#####.##/......../........',
+  'bn.ঞ্চ':'.####..../.#..#..##/...###..#/..#..####/.#...#..#/.#...#.##/.#####.../........./.........',
+  'bn.ঞ্জ':'..###.###../..#.#...#../....#.###../..#.#.#..../..#.#####../..#...#.#../...####.#../.........../...........',
+  'bn.ট্ট':'####/...#/####/#.../#.##/#..#/####/..#./#.#./###.',
+  'bn.ড্ড':'#########/..#...#../#.###.#../#...#.###/#####...#/....#...#/....#####/........./.........',
+  'bn.ণ্ট':'......####./.........#./...#######./...#..#..../...##.#.##./......#..#./......####./.........../...........',
+  'bn.ণ্ড':'###.#/#.#.#/#####/....#/..###/#...#/#####/...../.....',
+  'bn.ত্ত':'######/.....#/######/#.#..#/###.##/.....#/######/....../......',
+  'bn.ত্ব':'#####/...../#.###/#.#.#/#.###/#...#/#####/..#.#/.#..#/.####/.....',
+  'bn.ত্ম':'#######/......#/#.###.#/#.#.#.#/#.###.#/#...#.#/#####.#/....#.#/..#####/..#.#.#/..###.#',
+  'bn.দ্দ':'#######/#....../#.##.../##.#.../...#.##/...##.#/......#/......#/.......',
+  'bn.দ্ধ':'#####../#....../#....../#.##.../##.#.../...#.../..##.../.#.###./#..#.#./####.#./.....#.',
+  'bn.দ্ব':'####/#.../#.../#.##/##.#/...#/..##/.#.#/#..#/####/....',
+  'bn.ন্ত':'####./...#./####./#..#./#..#./..###/#.#.#/#.###/#...#/#####',
+  'bn.ন্থ':'####../...#../####../#..#../#.###./..#.#./..###./....#./..####',
+  'bn.ন্দ':'######/..#.../###.../#.#.##/..##.#/.....#/.....#/.....#/......',
+  'bn.ন্ধ':'#####./...#../####../#..#../#..#../...#../..##../.#.###/#..#.#/####.#/.....#',
+  'bn.ন্ন':'####/...#/####/#..#/#..#/...#/####/#..#/#..#',
+  'bn.ন্ম':'#######/....#.#/.####.#/.#..#.#/.#..#.#/....#.#/..#####/..#.#.#/..###.#',
+  'bn.প্ত':'###.#/#.###/#.#.#/###.#/....#/#.###/#.#.#/#.###/#...#/#####',
+  'bn.প্প':'###.#/#.###/#.#.#/###.#/....#/###.#/#.###/#.#.#/###.#/....#',
+  'bn.ব্দ':'#######/...#.../.###.../#..#.##/#..##.#/####..#/......#/......#/.......',
+  'bn.ব্ব':'#########/....#...#/..###.###/.#..##..#/#...#...#/#...#...#/#########/........./.........',
+  'bn.ম্প':'#######.#/..#.#.###/#####.#.#/#.#.#.#.#/###.###.#/........#/........#/........./.........',
+  'bn.ম্ব':'#####/#...#/##..#/..#.#/#####/#.#.#/###.#/....#/..###/.#..#/.#..#/.####',
+  'bn.ম্ম':'#####.../#...#.../##..#.../..#.#.../#####.../#.#.#.../###.#.../......../......../......../........',
+};
+const AR_LABEL = {
+  'ar.alef':'ا  alef','ar.tooth':'ب ت ث ن ي  start/middle','ar.beh.f':'ب ت ث  end','ar.noon.f':'ن  end','ar.yeh.f':'ي ى  end',
+  'ar.hah.i':'ج ح خ  start/middle','ar.hah.f':'ج ح خ  end','ar.dal':'د ذ','ar.reh':'ر ز','ar.seen.i':'س ش  start/middle','ar.seen.f':'س ش  end',
+  'ar.sad.i':'ص ض  start/middle','ar.sad.f':'ص ض  end','ar.tah':'ط ظ','ar.ain.i':'ع غ  start/middle','ar.ain.f':'ع غ  end',
+  'ar.feh.i':'ف  start/middle','ar.feh.f':'ف  end','ar.qaf.i':'ق  start/middle','ar.qaf.f':'ق  end','ar.kaf.i':'ك  start/middle','ar.kaf.f':'ك  end',
+  'ar.lam.i':'ل  start/middle','ar.lam.f':'ل  end','ar.lamalef':'لا','ar.meem.i':'م  start/middle','ar.meem.f':'م  end','ar.heh':'ه ة',
+  'ar.waw':'و ؤ','ar.hamza':'ء','ar.tatweel':'ـ  tatweel'
+};
+
+/* ---------- Letter edits (kept in this browser) ---------- */
+const LS_KEY = 'square-kufic-glyphs-v1';
+let edits = {};
+try { edits = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch (e) { edits = {}; }
+// when each letter last changed on any device; the newer change wins when devices sync
+let times = {};
+try { times = JSON.parse(localStorage.getItem(LS_KEY + '-times') || '{}') || {}; } catch (e) { times = {}; }
+function stamp(id){ times[id] = Date.now(); }
+function saveLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify(edits)); localStorage.setItem(LS_KEY + '-times', JSON.stringify(times)); } catch (e) {} }
+function saveEdits(){ saveLocal(); queueCloud(); }
+// Merge the account's letters with this browser's: per letter, the later change wins.
+// Letters saved before change times existed keep the account's copy.
+function mergeLetters(se, st){
+  const keys = new Set([...Object.keys(se), ...Object.keys(st), ...Object.keys(edits), ...Object.keys(times)]);
+  const outE = {}, outT = {}; let localWins = false, accountWins = false;
+  for (const k of keys) {
+    const lt = times[k] || 0, at = st[k] || 0;
+    const useLocal = (lt || at) ? lt > at : !(k in se);
+    const v = useLocal ? edits[k] : se[k], t = useLocal ? lt : at;
+    if (v !== undefined) outE[k] = v;
+    if (t) outT[k] = t;
+    if (edits[k] !== se[k]) { if (useLocal) localWins = true; else accountWins = true; }
+  }
+  return { edits: outE, times: outT, localWins, accountWins };
+}
+// Letters also save to the page's own store (owner writes, everyone who can open the page reads)
+let cloudDoc = null, cloudTimer = null, cloudBusy = false, cloudAgain = false;
+function cloudStatus(t){ const el = document.getElementById('cloudNote'); if (el) el.textContent = t; }
+function queueCloud(){
+  if (!cloudDoc) return;
+  clearTimeout(cloudTimer); cloudStatus('Saving your letters…');
+  cloudTimer = setTimeout(pushCloud, 800);
+}
+let cloudPending = false;   // a save that could not reach the account yet (offline)
+async function pushCloud(){
+  if (!cloudDoc) return;
+  if (cloudBusy) { cloudAgain = true; return; }
+  cloudBusy = true;
+  try {
+    await cloudDoc.set({ edits, times, updatedAt: new Date().toISOString() });
+    cloudPending = false;
+    cloudStatus('Your letters are saved to your account.');
+  } catch (e) {
+    if (e && e.code === 'invalid_argument') {
+      cloudDoc = null;
+      cloudStatus('Your letters are saved in this browser only (only the page owner can save letters for everyone).');
+    } else {
+      cloudPending = true;
+      cloudStatus('Offline: your letters are saved in this browser and will upload when you are back online.');
+    }
+  }
+  cloudBusy = false;
+  if (cloudAgain) { cloudAgain = false; pushCloud(); }
+}
+window.addEventListener('online', () => { if (cloudDoc && cloudPending) pushCloud(); else if (!cloudDoc) startCloud(); });
+
+const cache = new Map();
+// Letter art: rows joined by '/', '#' = ink. An optional '^n|' prefix adds n rows above the standard top.
+function parseArt(art){
+  let top = 0;
+  const m = /^\^(\d+)\|/.exec(art);
+  if (m) { top = +m[1]; art = art.slice(m[0].length); }
+  let rows = art.split('/');
+  const w = Math.max(1, ...rows.map(r => r.length));
+  rows = rows.map(r => r.padEnd(w, '.'));
+  if (!m && rows.length <= 7) while (rows.length < 7) rows.unshift('.'.repeat(w));
+  while (rows.length < top + GMAX) rows.push('.'.repeat(w));
+  return { rows, top };
+}
+function artString(rows, top){ return (top ? '^' + top + '|' : '') + rows.map(r => Array.isArray(r) ? r.join('') : r).join('/'); }
+function artRows(art){ return parseArt(art).rows; }
+// Dots: single cells on the grid, isolated by a one-cell gap. a = above, b = below.
+const DOT_PATS = {
+  a: { 1: [[[0,0]]], 2: [[[0,0],[0,2]], [[0,0],[-2,0]]],
+       3: [[[0,0],[0,4],[-2,2]], [[0,0],[0,2],[-2,0]], [[0,0],[0,2],[-2,2]], [[0,0],[-2,0],[-2,2]]] },
+  b: { 1: [[[0,0]]], 2: [[[0,0],[0,2]]], 3: [[[0,0],[0,2],[0,4]]] }
+};
+function addDots(base, spec){
+  const pos = spec[0], n = +spec[1], pats = (DOT_PATS[pos] || {})[n] || [];
+  const T = base.top, B = T + BASE0;
+  let g = base.rows.map(r => [...r]);
+  const H = g.length;
+  for (let tries = 0; tries < 4; tries++) {
+    const w = g[0].length;
+    const S = (r, c) => r >= 0 && c >= 0 && r < H && c < w && g[r][c] === '#';
+    // top of the letter body per column; full-height strokes (alef, lam, stems) are ignored
+    const colTop = c => { for (let r = 0; r <= B; r++) if (S(r, c)) return r; return 99; };
+    const topNear = c => { let t = 99; for (let k = c - 2; k <= c + 2; k++) { const v = colTop(k); if (v > 0 && v < t) t = v; } return t; };
+    let best = null;
+    pats.forEach((pat, pi) => {
+      for (const r0 of (pos === 'a' ? [T + 4, T + 2, T] : [T + 8])) for (let c0 = 0; c0 < w; c0 += 2) {
+        const cells = pat.map(([dr, dc]) => [r0 + dr, c0 + dc]);
+        let ok = true, under = 0;
+        for (const [r, c] of cells) {
+          if (r < 0 || c >= w || S(r, c) || S(r - 1, c) || S(r + 1, c) || S(r, c - 1) || S(r, c + 1)) { ok = false; break; }
+          let below = false; for (let k = pos === 'a' ? r + 1 : 0; k <= B; k++) if (S(k, c)) below = true;
+          if (pos === 'a' && (!below || r > topNear(c) - 2)) { ok = false; break; }
+          if (below) under++;
+        }
+        if (!ok || !under) continue;
+        const cx = cells.reduce((t, [, c]) => t + c, 0) / cells.length;
+        const score = (pos === 'a' ? (T + 4 - r0) * 3 : 0) + Math.abs(cx - (w - 1) / 2) + pi * 0.5;
+        if (!best || score < best.score) best = { score, cells };
+      }
+    });
+    if (best) { for (const [r, c] of best.cells) g[r][c] = '#'; return artString(g, T); }
+    // no room: widen on the joining (left) side, carrying the baseline along
+    g = g.map((r, i) => { const b = i === B && r[0] === '#' ? '#' : '.'; return [b, b, ...r]; });
+  }
+  return artString(base.rows, T);
+}
+// A conjunct (ন্ন, ক্ক …) is its own letter; until it is drawn it shows its parts side by side, joined at the headline
+function composeConjunct(str){
+  const parts = str.split('\u09CD').map(c => BN_CONS[c]).filter(Boolean);
+  if (parts.length < 2) return null;
+  const arts = parts.map(p => parseArt(edits[p] || defaultArt(p)));
+  const T = Math.max(...arts.map(a => a.top)), B = Math.max(...arts.map(a => a.rows.length - a.top));
+  const fit = arts.map(a => {
+    const w = a.rows[0].length, pad = n => Array.from({ length: n }, () => '.'.repeat(w));
+    return [...pad(T - a.top), ...a.rows, ...pad(B - (a.rows.length - a.top))];
+  });
+  const out = fit[0].map((_, r) => fit.map((rows, k) => {
+    if (!k) return rows[r];
+    const left = fit[k - 1][r], join = r === T && left[left.length - 1] === '#' && rows[r][0] === '#';
+    return (join ? '#' : '.') + rows[r];
+  }).join(''));
+  return artString(out, T);
+}
+// Stack mark B under mark A, both aligned to the right (র-ফলা then ু / ূ)
+function stackBelow(aId, bId){
+  const A = parseArt(edits[aId] || defaultArt(aId)), B = parseArt(edits[bId] || defaultArt(bId));
+  const inkRows = rows => rows.map((r, i) => r.includes('#') ? i : -1).filter(i => i >= 0);
+  const aLast = Math.max(...inkRows(A.rows), A.top + BASE0), bFirst = Math.min(...inkRows(B.rows), B.rows.length);
+  const shift = Math.max(0, aLast + 2 - bFirst) - (A.top - B.top);
+  const w = Math.max(A.rows[0].length, B.rows[0].length), right = r => r.padStart(w, '.');
+  const rows = A.rows.map(right);
+  B.rows.forEach((r, i) => {
+    const t = i + shift + (A.top - B.top); if (t < 0) return;
+    while (rows.length <= t) rows.push('.'.repeat(w));
+    rows[t] = [...rows[t]].map((ch, k) => (right(r)[k] === '#' ? '#' : ch)).join('');
+  });
+  return artString(rows, A.top);
+}
+function defaultArt(id){
+  if (id === 'bn.্রু') return stackBelow('bn.্র', 'bn.ু');
+  if (id === 'bn.্রূ') return stackBelow('bn.্র', 'bn.ূ');
+  if (DEF[id]) return DEF[id];
+  if (id.startsWith('bn.') && id.includes('\u09CD')) return composeConjunct(id.slice(3));
+  const k = id.indexOf('+'), b = id.slice(0, k);
+  if (k > 0 && DEF[b]) return addDots(parseArt(edits[b] || DEF[b]), id.slice(k + 1));
+  return null;
+}
+const OVERHANG = { 'bn.\u09BC': 'below', 'bn.\u0981': 'below', 'bn.\u09CD': 'below', 'bn.্রু': 'below', 'bn.্রূ': 'below', 'bn.ি': 'trail', 'bn.ী': 'lead', 'bn.ৗ': 'lead', 'bn.ু': 'below', 'bn.ূ': 'below', 'bn.ৃ': 'below', 'bn.্র': 'below', 'bn.র্': 'below' };
+function glyph(id){
+  if (cache.has(id)) return cache.get(id);
+  const art = edits[id] || defaultArt(id);
+  if (!art) return null;
+  const parsed = parseArt(art);
+  const rows = parsed.rows.map(r => [...r].map(ch => ch === '#' ? 1 : 0));
+  const w = rows[0].length;
+  const at = (r, c) => (c >= 0 && c < w) ? rows[r][c] : 0;
+  // Stretchable columns: odd columns where widening never splits a one-cell gap between two strokes
+  const stretch = [];
+  for (let c = 1; c < w - 1; c += 2) {
+    let solid = false, ok = true;
+    for (let r = 0; r < rows.length; r++) {
+      if (rows[r][c]) solid = true;
+      else if (at(r, c - 1) && at(r, c + 1)) ok = false;
+    }
+    if (solid && ok) stretch.push(c);
+  }
+  // Bangla vowel signs overhang their neighbour: columns inked only above the headline
+  // or below the baseline sit over the next (ি) or previous (ী ৗ) letter; ু ূ ৃ hang under the previous letter
+  const top = parsed.top, kind = OVERHANG[id];
+  const inBody = c => rows.slice(top, top + BASE0 + 1).some(r => r[c]), inked = c => rows.some(r => r[c]);
+  let lead = 0, trail = 0, below = false;
+  if (kind === 'below') { lead = w; below = true; }
+  else if (kind === 'lead') while (lead < w - 1 && inked(lead) && !inBody(lead)) lead++;
+  else if (kind === 'trail') while (trail < w - 1 && inked(w - 1 - trail) && !inBody(w - 1 - trail)) trail++;
+  const g = { id, rows, w, stretch: stretch.filter(c => c >= lead && c < w - trail), top, lead, trail, below };
+  cache.set(id, g);
+  return g;
+}
+
+/* ---------- Text to glyph sequences ---------- */
+const reAr = /[؀-ۿݐ-ݿ]/, reBn = /[ঀ-৿]/, reLa = /[A-Za-z]/, reNu = /[0-9٠-٩۰-۹০-৯]/;
+const AR_HARAKAT = /[ؐ-ًؚ-ٰٟۖ-ۭ]/g;
+function scriptOf(ch){
+  if (/[0-9]/.test(ch)) return 'la';   // Western digits are written with the English letters
+  if (/[\u09E6-\u09EF\u0964\u0965]/.test(ch)) return 'bn';   // Bangla digits, দাঁড়ি
+  if (reNu.test(ch)) return 'nu';
+  if (reAr.test(ch)) return 'ar';
+  if (reBn.test(ch)) return 'bn';
+  if (reLa.test(ch)) return 'la';
+  return null;
+}
+function digitOf(ch){
+  const cp = ch.codePointAt(0);
+  if (cp >= 0x30 && cp <= 0x39) return cp - 0x30;
+  if (cp >= 0x660 && cp <= 0x669) return cp - 0x660;
+  if (cp >= 0x6F0 && cp <= 0x6F9) return cp - 0x6F0;
+  if (cp >= 0x9E6 && cp <= 0x9EF) return cp - 0x9E6;
+  return null;
+}
+
+const AR_GROUP = {
+  'ا':'alef','أ':'alef','إ':'alef','آ':'alef','ٱ':'alef',
+  'ب':'beh','ت':'beh','ث':'beh','پ':'beh','ٮ':'beh','ن':'noon',
+  'ي':'yeh','ى':'yeh','ئ':'yeh','ی':'yeh','ې':'yeh',
+  'ج':'hah','ح':'hah','خ':'hah','چ':'hah','د':'dal','ذ':'dal','ر':'reh','ز':'reh','ژ':'reh',
+  'س':'seen','ش':'seen','ص':'sad','ض':'sad','ط':'tah','ظ':'tah','ع':'ain','غ':'ain',
+  'ف':'feh','ڤ':'feh','ق':'qaf','ك':'kaf','ک':'kaf','گ':'kaf','ل':'lam','م':'meem',
+  'ه':'heh','ہ':'heh','ۀ':'heh','ة':'tehm','و':'waw','ؤ':'waw','ء':'hamza','ـ':'tatweel'
+};
+const AR_DOTS = { 'ب':'b1','ت':'a2','ث':'a3','ن':'a1','ي':'b2','پ':'b3','ج':'b1','خ':'a1','چ':'b3','ذ':'a1','ز':'a1','ژ':'a3',
+  'ش':'a3','ض':'a1','ظ':'a1','غ':'a1','ف':'a1','ڤ':'a3','ق':'a2','ة':'a2' };
+const AR_RIGHT_ONLY = new Set(['alef','dal','reh','waw','tehm','lamalef']);
+const AR_NONE = new Set(['hamza']);
+function arGlyphId(g, joinedLeft){
+  const fixed = { alef:'ar.alef', dal:'ar.dal', reh:'ar.reh', waw:'ar.waw', hamza:'ar.hamza', tah:'ar.tah',
+    tatweel:'ar.tatweel', lamalef:'ar.lamalef', tehm:'ar.heh', heh:'ar.heh' };
+  if (fixed[g]) return fixed[g];
+  if (g === 'beh' || g === 'noon' || g === 'yeh') return joinedLeft ? 'ar.tooth' : 'ar.' + g + '.f';
+  return 'ar.' + g + (joinedLeft ? '.i' : '.f');
+}
+// Arabic word -> display items, left to right on screen
+function arabicWord(s, opt, missing){
+  const units = [];
+  for (const ch of s.replace(AR_HARAKAT, '')) {
+    const g = AR_GROUP[ch];
+    if (!g) { missing.add(ch); continue; }
+    const prev = units[units.length - 1];
+    if (g === 'alef' && prev && prev.g === 'lam') { prev.g = 'lamalef'; continue; }
+    units.push({ g, ch });
+  }
+  const n = units.length;
+  const dual = u => !AR_RIGHT_ONLY.has(u.g) && !AR_NONE.has(u.g);
+  const joinsNext = i => opt.join && i < n - 1 && dual(units[i]) && !AR_NONE.has(units[i + 1].g);
+  const ids = units.map((u, i) => {
+    const jn = joinsNext(i);
+    let d = (opt.dots === false || u.g === 'lamalef') ? '' : (AR_DOTS[u.ch] || '');
+    if (u.ch === 'ی' && jn) d = 'b2';
+    return arGlyphId(u.g, jn) + (d ? '+' + d : '');
+  });
+  const items = [];
+  for (let i = n - 1; i >= 0; i--) {
+    items.push({ t: 'g', g: glyph(ids[i]) });
+    if (i > 0) items.push(joinsNext(i - 1) ? { t: 'c', n: 1, row: BASE0 } : { t: 'v', n: 1 });
+  }
+  return items;
+}
+
+const BN_CONS = { '\uE001':'bn.ড+b1', '\uE002':'bn.ঢ+b1', '\uE003':'bn.য+b1' };  // ড় ঢ় য় (letter + nukta), see banglaIds
+for (const c of 'কখগঘঙচছজঝঞটঠডঢণতথদধনপফবভমযরলশষসহ') BN_CONS[c] = 'bn.' + c;
+const BN_IND = { 'অ':['bn.অ'],'আ':['bn.আ'],'ই':['bn.ই'],'ঈ':['bn.ঈ'],'উ':['bn.উ'],'ঊ':['bn.ঊ'],'ঋ':['bn.ঋ'],
+  'এ':['bn.এ'],'ঐ':['bn.ঐ'],'ও':['bn.ও'],'ঔ':['bn.ঔ'],'ৎ':['bn.ৎ'],'ং':['bn.ং'],'ঃ':['bn.ঃ'] };
+const BN_PRE = { 'ি':['bn.ি'],'ে':['bn.ে'],'ৈ':['bn.ৈ'] };
+const BN_SPLIT = { 'ো':[['bn.ে'],['bn.া']], 'ৌ':[['bn.ে'],['bn.ৗ']] };
+// digits and signs that stand on their own
+const BN_STAND = { 'ঽ':'bn.ঽ', '।':'bn.।', '॥':'bn.॥', '৳':'bn.৳' };
+for (const d of '০১২৩৪৫৬৭৮৯') BN_STAND[d] = 'bn.' + d;
+const BN_POST = { 'ঁ':'bn.\u0981', 'া':'bn.া','ী':'bn.ী','ু':'bn.ু','ূ':'bn.ূ','ৃ':'bn.ৃ','ৗ':'bn.ৗ','ং':'bn.ং','ঃ':'bn.ঃ' };
+const USED_CONJ = new Set();   // conjuncts met in the current text, listed in the editor
+function banglaIds(s, missing){
+  s = s.replace(/\u09DC|\u09A1\u09BC/g,'\uE001').replace(/\u09DD|\u09A2\u09BC/g,'\uE002').replace(/\u09DF|\u09AF\u09BC/g,'\uE003').replace(/[\u09BC\u200C\u200D]/g,'')
+       .replace(/ো/g,'ো').replace(/ৌ/g,'ৌ');
+  const ch = [...s], out = [];
+  let i = 0;
+  while (i < ch.length) {
+    const c = ch[i];
+    if (BN_CONS[c]) {
+      const chars = [c]; i++;
+      while (ch[i] === '্' && BN_CONS[ch[i + 1]]) { chars.push(ch[i + 1]); i += 2; }
+      const hasanta = ch[i] === '্' && !BN_CONS[ch[i + 1]];   // written হসন্ত at the end of a word
+      if (ch[i] === '্') i++;
+      // র্ before a consonant is রেফ (above), ্য is য-ফলা (after), ্র is র-ফলা (below); what is left is one conjunct letter
+      let reph = false, ya = false, ra = false;
+      if (chars.length > 1 && chars[0] === 'র') { reph = true; chars.shift(); }
+      if (chars.length > 1 && chars[chars.length - 1] === 'য') { ya = true; chars.pop(); }
+      if (chars.length > 1 && chars[chars.length - 1] === 'র') { ra = true; chars.pop(); }
+      const cl = chars.length > 1 ? ['bn.' + chars.join('\u09CD')] : [BN_CONS[chars[0]]];
+      if (chars.length > 1) USED_CONJ.add(cl[0]);
+      const marks = [...(reph ? ['bn.\u09B0\u09CD'] : []), ...(ra ? ['bn.\u09CD\u09B0'] : []), ...(ya ? ['bn.\u09CD\u09AF'] : [])];
+      const pre = [], post = [];
+      while (i < ch.length) {
+        const v = ch[i];
+        if (BN_PRE[v]) pre.push(...BN_PRE[v]);
+        else if (BN_SPLIT[v]) { pre.push(...BN_SPLIT[v][0]); post.push(...BN_SPLIT[v][1]); }
+        else if (BN_POST[v]) post.push(BN_POST[v]);
+        else break;
+        i++;
+      }
+      // র-ফলা with ু / ূ is one stacked mark, so the two never overlap
+      if (ra) for (const [u, mark] of [['bn.ু', 'bn.\u09CD\u09B0\u09C1'], ['bn.ূ', 'bn.\u09CD\u09B0\u09C2']]) {
+        const k = post.indexOf(u);
+        if (k >= 0) { post.splice(k, 1); marks[marks.indexOf('bn.\u09CD\u09B0')] = mark; }
+      }
+      if (hasanta) marks.push('bn.\u09CD');
+      out.push(...pre, ...cl, ...marks, ...post);
+    } else if (BN_IND[c]) { out.push(...BN_IND[c]); i++; }
+    else if (BN_STAND[c]) { out.push(BN_STAND[c]); i++; }
+    else if (BN_POST[c]) { out.push(BN_POST[c]); i++; }
+    else if (c === '্') { i++; }
+    else { missing.add(c); i++; }
+  }
+  return out;
+}
+// Joins two neighbours when both touch the joining row at the shared edge
+function chainItems(ids, row, opt){
+  const items = [];
+  let prev = null;   // last letter that takes space; signs hanging below are skipped so the headline still joins
+  ids.map(id => opt.dots === false ? id.split('+')[0] : id).map(glyph).filter(Boolean).forEach(g => {
+    if (g.below) { items.push({ t: 'g', g }); return; }
+    if (prev) {
+      const join = opt.join && prev.rows[row + prev.top][prev.w - 1 - prev.trail] && g.rows[row + g.top][g.lead];
+      items.push(join ? { t: 'c', n: 1, row } : { t: 'v', n: 1 });
+    }
+    items.push({ t: 'g', g });
+    prev = g;
+  });
+  return items;
+}
+function makeWord(run, script, opt, missing){
+  let items;
+  if (script === 'ar') items = arabicWord(run, opt, missing);
+  else if (script === 'bn') items = chainItems(banglaIds(run, missing), 0, opt);
+  else if (script === 'la') items = chainItems([...run.toUpperCase()].map(c => /[0-9]/.test(c) ? 'nu.' + c : 'la.' + c), BASE0, opt);
+  else items = chainItems([...run].map(c => 'nu.' + digitOf(c)), BASE0, { join: false });
+  if (!items.length) return null;
+  return { items, w: natW(items), script };
+}
+// width a run takes on the line; overhanging columns of a sign sit over its neighbour and take none
+function natW(items){ let s = 0; for (const it of items) s += it.t === 'g' ? it.g.w - it.g.lead - it.g.trail : it.n; return s; }
+
+// Paragraph -> words (logical order) and direction
+function parseParagraph(text, opt, missing){
+  const words = [];
+  let firstStrong = null;
+  for (const tok of text.split(/\s+/).filter(Boolean)) {
+    let run = '', rs = null;
+    const flush = () => { if (run) { const w = makeWord(run, rs, opt, missing); if (w) words.push(w); } run = ''; };
+    for (const ch of tok) {
+      let sc = scriptOf(ch);
+      if (!sc) { if (/[ً-ٰٟ]/.test(ch)) continue; if (!/[\p{P}\p{S}]/u.test(ch)) missing.add(ch); continue; }
+      if (!firstStrong && sc !== 'nu') firstStrong = sc;
+      if (sc !== rs) { flush(); rs = sc; }
+      run += ch;
+    }
+    flush();
+  }
+  return { words, rtl: firstStrong === 'ar' };
+}
+
+/* ---------- Justify a line of items to an exact odd width ---------- */
+// ws are in display order; the gap between two neighbours belongs to the later one in reading order
+function joinWords(ws, gap, rtl){
+  const items = [];
+  ws.forEach((w, k) => { if (k) items.push({ t: 'v', n: (rtl ? ws[k - 1].gb : w.gb) ?? gap }); items.push(...w.items); });
+  return items;
+}
+// Split words into the pieces Arabic writes apart anyway (after ا د ذ ر ز و), so they can wrap round corners
+function splitUnits(words, gap){
+  const out = [];
+  for (const w of words) {
+    const segs = []; let cur = [];
+    for (const it of w.items) { if (it.t === 'v') { segs.push(cur); cur = []; } else cur.push(it); }
+    segs.push(cur);
+    const logical = w.script === 'ar' ? segs.reverse() : segs;
+    logical.filter(sg => sg.length).forEach((items, k) => out.push({ items, w: natW(items), gb: k ? 1 : gap, script: w.script }));
+  }
+  return out;
+}
+// plain = { rtl } sets the line at its natural width, aligned to where reading starts; otherwise it stretches to W
+function renderLine(items, W, plain = null){
+  const nat = natW(items);
+  let units = Math.max(0, (W - nat) >> 1);
+  const pts = [];
+  if (plain) units = 0;
+  items.forEach((it, i) => { if (it.t === 'c') pts.push(i + ':c'); });
+  if (!pts.length) items.forEach((it, i) => { if (it.t === 'g') it.g.stretch.forEach(c => pts.push(i + ':' + c)); });
+  const extra = new Map();
+  let padL = 0, padR = 0;
+  if (pts.length) {
+    const base = Math.floor(units / pts.length), rem = units % pts.length;
+    pts.forEach((p, k) => extra.set(p, base));
+    for (let r = 0; r < rem; r++) { const p = pts[Math.floor((r + 0.5) * pts.length / rem)]; extra.set(p, extra.get(p) + 1); }
+  } else { padL = Math.floor(units / 2) * 2; padR = units * 2 - padL; }
+  if (plain) { const spare = Math.max(0, W - nat); if (plain.rtl) padL = spare; else padR = spare; }
+  const cols = [];
+  const voidCol = () => new Uint8Array(GH);
+  const orCol = (a, b) => { const o = new Uint8Array(GH); for (let r = 0; r < GH; r++) o[r] = a[r] | b[r]; return o; };
+  let pend = [];   // a sign's trailing overhang, laid over the columns that follow it
+  const push = col => cols.push(pend.length ? orCol(col, pend.shift()) : col);
+  for (let k = 0; k < padL; k++) push(voidCol());
+  items.forEach((it, i) => {
+    if (it.t === 'g') {
+      const g = it.g, off = GTOP - g.top;   // line every letter up on the same baseline
+      const colOf = c => { const col = new Uint8Array(GH); for (let r = 0; r < GH; r++) { const rr = r - off; col[r] = rr >= 0 && rr < g.rows.length ? g.rows[rr][c] : 0; } return col; };
+      // leading overhang (ী ৗ, signs below) lies over the letter before it
+      for (let c = 0; c < g.lead; c++) { const t = cols.length - g.lead + c; if (t >= 0) cols[t] = orCol(cols[t], colOf(c)); }
+      for (let c = g.lead; c < g.w - g.trail; c++) {
+        const col = colOf(c), rep = 1 + 2 * (extra.get(i + ':' + c) || 0);
+        for (let k = 0; k < rep; k++) push(col);
+      }
+      for (let c = g.w - g.trail; c < g.w; c++) pend.push(colOf(c));
+    } else if (it.t === 'c') {
+      const n = it.n + 2 * (extra.get(i + ':c') || 0);
+      const col = new Uint8Array(GH); col[it.row + GTOP] = 1;
+      for (let k = 0; k < n; k++) push(col);
+    } else for (let k = 0; k < it.n; k++) push(voidCol());
+  });
+  for (let k = 0; k < padR; k++) push(voidCol());
+  const rows = [];
+  for (let r = 0; r < GH; r++) { const row = new Uint8Array(W); for (let c = 0; c < W && c < cols.length; c++) row[c] = cols[c][r]; rows.push(row); }
+  return rows;
+}
+
+/* ---------- Layouts ---------- */
+function makeGrid(w, h){ return { w, h, cells: new Uint8Array(w * h), bar: new Uint8Array(w * h), dz: new Uint8Array(w * h) }; }
+// dot rows under each band: 1 = band runs horizontally, 2 = vertically
+function dzMark(G, r, c, o){ if (r >= 0 && c >= 0 && r < G.h && c < G.w) G.dz[r * G.w + c] = o; }
+function bar(G, r, c){ if (r >= 0 && c >= 0 && r < G.h && c < G.w) G.bar[r * G.w + c] = 1; }
+function put(G, r, c, v){ if (v && r >= 0 && c >= 0 && r < G.h && c < G.w) G.cells[r * G.w + c] = 1; }
+const lineW = (ws, gap) => ws.reduce((s, w, k) => s + w.w + (k ? (w.gb ?? gap) : 0), 0);
+function breakGreedy(words, T, gap){
+  const lines = []; let cur = [], w = 0;
+  for (const wd of words) {
+    const g = wd.gb ?? gap;
+    if (cur.length && w + g + wd.w > T) { lines.push(cur); cur = []; w = 0; }
+    if (cur.length) w += g;
+    cur.push(wd); w += wd.w;
+  }
+  if (cur.length) lines.push(cur);
+  return lines;
+}
+function drawLines(G, lines, W, y0, x0, gap, justify = true){
+  lines.forEach((ln, i) => {
+    const ws = ln.rtl ? [...ln.words].reverse() : ln.words;
+    const rows = renderLine(joinWords(ws, gap, ln.rtl), W, justify ? null : { rtl: ln.rtl });
+    for (let r = 0; r < GH; r++) for (let c = 0; c < W; c++) put(G, y0 + i * LH + r, x0 + c, rows[r][c]);
+    for (let c = 0; c < W; c++) bar(G, y0 + i * LH + GH, x0 + c);
+    for (let r = BASE + 1; r < GH; r++) for (let c = 0; c < W; c++) dzMark(G, y0 + i * LH + r, x0 + c, 1);
+  });
+}
+function layoutRows(paras, opt){
+  const gap = opt.gap;
+  const all = paras.flatMap(p => p.words);
+  if (!all.length) return null;
+  const maxW = Math.max(...all.map(w => w.w));
+  const total = Math.max(...paras.map(p => lineW(p.words, gap)));
+  let best = null;
+  if (opt.lines === -1) {   // one line per line typed
+    const lines = paras.map(p => ({ words: p.words, rtl: p.rtl }));
+    best = { lines, W: Math.max(...lines.map(l => lineW(l.words, gap))) };
+  }
+  for (let T = maxW; !best || (opt.lines !== -1 && T <= Math.max(maxW, total)); T += 2) {
+    const lines = paras.flatMap(p => breakGreedy(p.words, T, gap).map(ws => ({ words: ws, rtl: p.rtl })));
+    let W = Math.max(...lines.map(l => lineW(l.words, gap)));
+    const n = lines.length, H = LH * n - 1;
+    const ragged = lines.reduce((s, l) => s + (W - lineW(l.words, gap)), 0) / n;
+    let score;
+    if (opt.lines) score = Math.abs(n - opt.lines) * 1e4 + W * 0.01 + ragged * 0.05;
+    else score = Math.abs(W - H) + ragged * 0.35;
+    if (!best || score < best.score) best = { score, lines, W };
+    if (lines.length === 1) break;
+    if (opt.lines === -1) break;
+  }
+  const { lines, W } = best;
+  const G = makeGrid(W, LH * lines.length - 1);
+  drawLines(G, lines, W, 0, 0, gap, opt.justify);
+  return { G, info: `${lines.length} line${lines.length > 1 ? 's' : ''}` };
+}
+
+function partition4(words, gap){
+  const n = words.length, K = 4;
+  const pre = [0], gp = [0];
+  words.forEach(w => { pre.push(pre[pre.length - 1] + w.w); gp.push(gp[gp.length - 1] + (w.gb ?? gap)); });
+  // width of words i..j-1 plus the gaps before words i+1..j-1
+  const seg = (i, j) => j <= i ? 0 : pre[j] - pre[i] + gp[j] - gp[i + 1];
+  const dp = Array.from({ length: K + 1 }, () => new Array(n + 1).fill(Infinity));
+  const cut = Array.from({ length: K + 1 }, () => new Array(n + 1).fill(0));
+  dp[0][0] = 0;
+  for (let k = 1; k <= K; k++) for (let j = 0; j <= n; j++) for (let i = 0; i <= j; i++) {
+    const v = Math.max(dp[k - 1][i], seg(i, j));
+    if (v < dp[k][j]) { dp[k][j] = v; cut[k][j] = i; }
+  }
+  const groups = []; let j = n;
+  for (let k = K; k >= 1; k--) { const i = cut[k][j]; groups.unshift(words.slice(i, j)); j = i; }
+  return { max: dp[K][n], groups };
+}
+function planRings(words, L, gap){
+  // Fill rings from the outside in; at every depth also try setting the rest as lines in the centre,
+  // and keep the deepest arrangement that works.
+  const rings = []; let idx = 0, k = 0, best = null;
+  const centreFits = () => {
+    const Lc = L - 2 * LH * k, rest = words.slice(idx);
+    if (!rest.length) return { lines: null };
+    if (Lc < 1) return null;
+    const lines = breakGreedy(rest, Lc, gap);
+    if (lines.some(l => lineW(l, gap) > Lc) || LH * lines.length - 1 > Lc) return null;
+    return { lines };
+  };
+  while (true) {
+    const c = centreFits();
+    if (c) best = { L, rings: rings.slice(), Lc: L - 2 * LH * k, center: c.lines, k };
+    if (idx >= words.length) break;
+    const Lk = L - 2 * LH * k, len = Lk - LH;
+    if (len < 9 || words[idx].w > len) break;
+    const rest = words.slice(idx);
+    let sides = null, next = idx;
+    if (lineW(rest, gap) <= 4 * len) {
+      const p = partition4(rest, gap);
+      if (p.max <= len) { sides = p.groups; next = words.length; }
+    }
+    if (!sides) {
+      sides = [];
+      for (let s = 0; s < 4; s++) {
+        const g = []; let w = 0;
+        while (next < words.length) {
+          const add = words[next].w + (g.length ? (words[next].gb ?? gap) : 0);
+          if (w + add > len) break;
+          g.push(words[next]); w += add; next++;
+        }
+        sides.push(g);
+      }
+    }
+    idx = next;
+    rings.push({ Lk, len, sides }); k++;
+  }
+  return best;
+}
+function spiral(G, o, n){
+  // one-cell stroke, one-cell gap square spiral inside an n x n box at (o,o)
+  let top = 0, left = 0, bottom = n - 1, right = n - 1, r = 0, c = 0;
+  const p = (rr, cc) => put(G, o + rr, o + cc, 1);
+  p(0, 0);
+  while (true) {
+    if (right - c < 1) break; for (; c < right; ) p(r, ++c); top += 2;
+    if (bottom - r < 1) break; for (; r < bottom; ) p(++r, c); right -= 2;
+    if (c - left < 1) break; for (; c > left; ) p(r, --c); bottom -= 2;
+    if (r - top < 1) break; for (; r > top; ) p(--r, c); left += 2;
+  }
+}
+function layoutRings(paras, opt){
+  const gap = opt.gap;
+  const words = splitUnits(paras.flatMap(p => p.words), gap);
+  if (!words.length) return null;
+  const rtl = paras.length ? paras[0].rtl : false;
+  const maxW = Math.max(...words.map(w => w.w));
+  let L = Math.max(maxW + LH, 17); if (L % 2 === 0) L++;
+  // Try a range of sizes; prefer evenly filled rings and little empty centre
+  let plan = null, best = Infinity, firstOk = 0;
+  for (; L < 4001; L += 2) {
+    const p = planRings(words, L, gap);
+    if (!p) continue;
+    if (!firstOk) firstOk = L;
+    let sc = 0;
+    for (const ring of p.rings) for (const g of ring.sides) sc += g.length ? (ring.len - lineW(g, gap)) / ring.len : 1.2;
+    if (p.center) { const h = LH * p.center.length - 1; sc += 3 * (p.Lc * p.Lc - p.Lc * h) / (p.Lc * p.Lc); }
+    else sc += 8 * (p.Lc * p.Lc) / (p.L * p.L);   // text should reach the middle; a big ornamental centre is wasted text space
+    sc += 0.004 * L;
+    if (sc < best) { best = sc; plan = p; }
+    if (L > firstOk + 80) break;
+  }
+  if (!plan) return null;
+  L = plan.L;
+  const G = makeGrid(L, L);
+  plan.rings.forEach((ring, k) => {
+    const o = LH * k, Lk = ring.Lk, len = ring.len;
+    ring.sides.forEach((grp, s) => {
+      const ws = rtl ? [...grp].reverse() : grp;
+      const S = [new Uint8Array(len)];
+      if (ws.length) renderLine(joinWords(ws, gap, rtl), len).forEach(row => S.push(row));
+      else for (let r = 0; r < GH; r++) S.push(r === BASE ? new Uint8Array(len).fill(1) : new Uint8Array(len));
+      const at = (r, c) => S[r][c];
+      // Pinwheel: each side covers one corner; baselines face outward
+      for (let a = 0; a < LH; a++) for (let b = 0; b < len; b++) {
+        let row, col, v;
+        if (rtl) {
+          if (s === 0) { row = o + Lk - LH + a; col = o + LH + b; v = at(a, b); }
+          else if (s === 1) { row = o + LH + b; col = o + a; v = at(LH - 1 - a, b); }
+          else if (s === 2) { row = o + a; col = o + b; v = at(LH - 1 - a, len - 1 - b); }
+          else { row = o + b; col = o + Lk - LH + a; v = at(a, len - 1 - b); }
+        } else {
+          if (s === 0) { row = o + Lk - LH + a; col = o + b; v = at(a, b); }
+          else if (s === 1) { row = o + LH + b; col = o + Lk - LH + a; v = at(a, len - 1 - b); }
+          else if (s === 2) { row = o + a; col = o + LH + b; v = at(LH - 1 - a, len - 1 - b); }
+          else { row = o + b; col = o + a; v = at(LH - 1 - a, b); }
+        }
+        put(G, row, col, v);
+        if (a === 0) bar(G, row, col);
+        else if (a >= BASE + 2) dzMark(G, row, col, (s === 0 || s === 2) ? 1 : 2);
+      }
+    });
+  });
+  const o = LH * plan.k, Lc = plan.Lc;
+  if (plan.center) {
+    const lines = plan.center.map(ws => ({ words: ws, rtl }));
+    const h = LH * lines.length - 1;
+    const y = o + Math.floor((Lc - h) / 4) * 2;
+    drawLines(G, lines, Lc, y, o, gap);
+  } else if (Lc >= 3) {
+    if (opt.center === 'spiral') spiral(G, o, Lc);
+    else if (opt.center === 'block') { for (let r = 0; r < Lc; r++) for (let c = 0; c < Lc; c++) put(G, o + r, o + c, (r % 2 === 0 || c % 2 === 0) && (r === 0 || c === 0 || r === Lc - 1 || c === Lc - 1 || (r >= 2 && c >= 2 && r <= Lc - 3 && c <= Lc - 3))); }
+  }
+  return { G, info: `${plan.rings.length} ring${plan.rings.length === 1 ? '' : 's'}` };
+}
+// Fill every gap wider than one cell with a one-cell maze, never touching the letters
+function fillVoids(G){
+  const { w, h, cells } = G;
+  const open = (r, c) => r >= 0 && c >= 0 && r < h && c < w && !cells[r * w + c] && !G.bar[r * w + c] && !G.dz[r * w + c];
+  const seen = new Uint8Array(w * h), made = new Uint8Array(w * h);
+  const dirs = [[0, 2], [2, 0], [0, -2], [-2, 0]];
+  for (let r0 = 0; r0 < h; r0 += 2) for (let c0 = 0; c0 < w; c0 += 2) {
+    if (!open(r0, c0) || seen[r0 * w + c0]) continue;
+    const comp = new Set(), q = [[r0, c0]];
+    seen[r0 * w + c0] = 1;
+    while (q.length) {
+      const [r, c] = q.pop(); comp.add(r * w + c);
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr, nc = c + dc;
+        if (open(nr, nc) && open(r + dr / 2, c + dc / 2) && !seen[nr * w + nc]) { seen[nr * w + nc] = 1; q.push([nr, nc]); }
+      }
+    }
+    if (comp.size < 2) continue;
+    for (const id of comp) made[id] = 1;
+    // depth-first spanning tree that runs straight as long as it can
+    const done = new Set([r0 * w + c0]);
+    cells[r0 * w + c0] = 1;
+    const stack = [[r0, c0, 0]];
+    while (stack.length) {
+      const [r, c, d] = stack[stack.length - 1];
+      let moved = false;
+      for (const k of [0, 1, 3]) {
+        const di = (d + k) % 4, [dr, dc] = dirs[di], nr = r + dr, nc = c + dc, id = nr * w + nc;
+        if (comp.has(id) && !done.has(id) && !G.bar[(r + dr / 2) * w + c + dc / 2]) {
+          done.add(id); cells[id] = 1; cells[(r + dr / 2) * w + c + dc / 2] = 1;
+          stack.push([nr, nc, di]); moved = true; break;
+        }
+      }
+      if (!moved) stack.pop();
+    }
+  }
+  for (let r = 0; r < h; r += 2) for (let c = 0; c < w; c += 2) {
+    if (!open(r, c)) continue;
+    for (const [dr, dc] of dirs) {
+      const nr = r + dr, nc = c + dc, er = r + dr / 2, ec = c + dc / 2;
+      if (nr < 0 || nc < 0 || nr >= h || nc >= w || !made[nr * w + nc] || G.bar[er * w + ec] || G.dz[er * w + ec]) continue;
+      cells[r * w + c] = 1; cells[er * w + ec] = 1; made[r * w + c] = 1; break;
+    }
+  }
+  // Dot rows: straight bars along the band, keeping a clear node around every dot
+  const dot = (r, c) => r >= 0 && c >= 0 && r < h && c < w && G.dz[r * w + c] && cells[r * w + c];
+  const dots = new Set();
+  for (let r = 0; r < h; r += 2) for (let c = 0; c < w; c += 2) if (dot(r, c)) dots.add(r * w + c);
+  const ok = (r, c, o) => r >= 0 && c >= 0 && r < h && c < w && G.dz[r * w + c] === o && !cells[r * w + c] &&
+    ![[0, 2], [2, 0], [0, -2], [-2, 0]].some(([dr, dc]) => dots.has((r + dr) * w + c + dc));
+  for (const o of [1, 2]) {
+    const outer = o === 1 ? h : w, inner = o === 1 ? w : h;
+    for (let a = 0; a < outer; a += 2) {
+      let run = [];
+      const flush = () => {
+        if (run.length >= 2) for (let k = 0; k < run.length; k++) {
+          const [r, c] = run[k]; cells[r * w + c] = 1;
+          if (k) { const [pr, pc] = run[k - 1]; cells[((r + pr) / 2) * w + (c + pc) / 2] = 1; }
+        }
+        run = [];
+      };
+      for (let b = 0; b < inner; b += 2) {
+        const [r, c] = o === 1 ? [a, b] : [b, a];
+        if (ok(r, c, o)) run.push([r, c]); else flush();
+      }
+      flush();
+    }
+  }
+}
+function addFrame(G){
+  const F = makeGrid(G.w + 4, G.h + 4);
+  for (let r = 0; r < F.h; r++) for (let c = 0; c < F.w; c++) if (r === 0 || c === 0 || r === F.h - 1 || c === F.w - 1) F.cells[r * F.w + c] = 1;
+  for (let r = 0; r < G.h; r++) for (let c = 0; c < G.w; c++) if (G.cells[r * G.w + c]) F.cells[(r + 2) * F.w + c + 2] = 1;
+  return F;
+}
+
+/* ---------- Outline tracing (for SVG and DXF) ---------- */
+function traceLoops(G){
+  const { w, h, cells } = G;
+  const S = (r, c) => r >= 0 && c >= 0 && r < h && c < w && cells[r * w + c] === 1;
+  const out = new Map();
+  const key = (x, y) => x + ',' + y;
+  const add = (x1, y1, x2, y2) => { const k = key(x1, y1); if (!out.has(k)) out.set(k, []); out.get(k).push([x2, y2]); };
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (S(r, c)) {
+    if (!S(r - 1, c)) add(c, r, c + 1, r);
+    if (!S(r, c + 1)) add(c + 1, r, c + 1, r + 1);
+    if (!S(r + 1, c)) add(c + 1, r + 1, c, r + 1);
+    if (!S(r, c - 1)) add(c, r + 1, c, r);
+  }
+  const loops = [];
+  for (const [k0, list] of out) {
+    while (list.length) {
+      const [sx, sy] = k0.split(',').map(Number);
+      const pts = [[sx, sy]];
+      let [px, py] = [sx, sy], [nx, ny] = list.pop(), guard = 0;
+      while (!(nx === sx && ny === sy) && guard++ < 1e6) {
+        pts.push([nx, ny]);
+        const cand = out.get(key(nx, ny));
+        if (!cand || !cand.length) break;
+        let pick = 0;
+        if (cand.length > 1) { // prefer turning right to keep diagonal touches as separate loops
+          const dx = nx - px, dy = ny - py;
+          pick = cand.findIndex(([qx, qy]) => (qx - nx) === -dy && (qy - ny) === dx);
+          if (pick < 0) pick = 0;
+        }
+        const [qx, qy] = cand.splice(pick, 1)[0];
+        px = nx; py = ny; nx = qx; ny = qy;
+      }
+      // drop collinear points
+      const simp = pts.filter((p, i) => {
+        const a = pts[(i - 1 + pts.length) % pts.length], b = pts[(i + 1) % pts.length];
+        return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]));
+      });
+      if (simp.length >= 4) loops.push(simp);
+    }
+  }
+  return loops;
+}
+
+/* ---------- Rendering ---------- */
+const $ = id => document.getElementById(id);
+const art = $('art');
+let current = null;
+const hand = new Map(); let handSig = '';
+function readOpts(){
+  return {
+    mode: document.querySelector('input[name=mode]:checked').value,
+    lines: +$('lines').value, justify: $('justify').checked, center: $('center').value, join: $('join').checked,
+    gap: +$('gap').value, frame: $('frame').checked, dots: $('dots').checked, fill: $('fill').checked, ink: $('ink').value, paper: $('paper').value, grid: $('grid').checked
+  };
+}
+function build(){
+  const opt = readOpts();
+  USED_CONJ.clear();
+  const missing = new Set();
+  const text = $('txt').value.normalize('NFKC');
+  const paras = text.split(/\n+/).map(t => parseParagraph(t, opt, missing)).filter(p => p.words.length);
+  // two extra rows only when some letter carries dots below
+  // Band height follows the ink: rows above the standard top, and rows below the baseline, count only when drawn in
+  let up = 0, down = 0;
+  for (const p of paras) for (const w of p.words) for (const it of w.items) if (it.t === 'g') {
+    let first = -1, last = -1;
+    it.g.rows.forEach((row, i) => { if (row.includes(1)) { if (first < 0) first = i; last = i; } });
+    if (first < 0) continue;
+    up = Math.max(up, it.g.top - first);
+    down = Math.max(down, last - (it.g.top + BASE0));
+  }
+  up += up & 1; down += down & 1;
+  GTOP = up; BASE = up + BASE0; GH = up + BASE0 + 1 + down; LH = GH + 1;
+  let res = null;
+  if (paras.length) res = opt.mode === 'rings' ? layoutRings(paras.map(p => ({ ...p })), opt) : layoutRows(paras, opt);
+  if (res && opt.fill) fillVoids(res.G);
+  if (res && opt.frame) res.G = addFrame(res.G);
+  const sig = JSON.stringify([text, opt.mode, opt.lines, opt.justify, opt.center, opt.join, opt.gap, opt.frame, opt.dots, opt.fill]);
+  if (sig !== handSig) { hand.clear(); handSig = sig; }
+  if (res) for (const [k, v] of hand) if (k < res.G.cells.length) res.G.cells[k] = v;
+  current = res ? { G: res.G, opt } : null;
+  $('touchClear').hidden = !hand.size;
+  if (typeof drag === 'undefined' || !drag) listGlyphs();
+  $('rowsOpts').hidden = opt.mode !== 'rows';
+  $('ringOpts').hidden = opt.mode !== 'rings';
+  const letters = paras.reduce((s, p) => s + p.words.reduce((a, w) => a + w.items.filter(i => i.t === 'g').length, 0), 0);
+  const meta = $('meta');
+  meta.textContent = '';
+  const span = (html, cls) => { const s = document.createElement('span'); if (cls) s.className = cls; s.innerHTML = html; meta.appendChild(s); };
+  if (res) {
+    span(`<b>${res.G.w} × ${res.G.h}</b> cells`);
+    span(res.info);
+    span(`${letters} letter shapes`);
+    if (hand.size) span(`${hand.size} touch-up${hand.size > 1 ? 's' : ''}`);
+  } else span('Type some text to begin.');
+  if (missing.size) span('Skipped: ' + [...missing].map(c => c.replace(/[<>&]/g, '')).join(' '), 'warn');
+  draw();
+}
+function draw(){
+  const ctx = art.getContext('2d');
+  if (!current) { art.width = 600; art.height = 300; ctx.clearRect(0, 0, 600, 300); return; }
+  const { G, opt } = current;
+  const margin = 2;
+  const plateW = art.parentElement.clientWidth - 34;
+  const cell = Math.max(2, Math.floor(Math.min(Math.max(plateW, 280), 900) / (G.w + margin * 2)));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const Wpx = (G.w + margin * 2) * cell, Hpx = (G.h + margin * 2) * cell;
+  art.width = Wpx * dpr; art.height = Hpx * dpr;
+  art.style.width = Wpx + 'px';
+  current.cell = cell; current.margin = margin; current.Wpx = Wpx;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = opt.paper; ctx.fillRect(0, 0, Wpx, Hpx);
+  ctx.fillStyle = opt.ink;
+  for (let r = 0; r < G.h; r++) {
+    let c = 0;
+    while (c < G.w) {
+      if (!G.cells[r * G.w + c]) { c++; continue; }
+      let e = c; while (e < G.w && G.cells[r * G.w + e]) e++;
+      ctx.fillRect((margin + c) * cell, (margin + r) * cell, (e - c) * cell, cell);
+      c = e;
+    }
+  }
+  if (opt.grid && cell >= 4) {
+    ctx.strokeStyle = 'rgba(30,79,143,.28)'; ctx.lineWidth = 1 / dpr;
+    ctx.beginPath();
+    for (let c = 0; c <= G.w; c++) { const x = (margin + c) * cell; ctx.moveTo(x, margin * cell); ctx.lineTo(x, (margin + G.h) * cell); }
+    for (let r = 0; r <= G.h; r++) { const y = (margin + r) * cell; ctx.moveTo(margin * cell, y); ctx.lineTo((margin + G.w) * cell, y); }
+    ctx.stroke();
+  }
+}
+
+/* ---------- Export ---------- */
+const fileBase = () => 'kufic-' + ($('txt').value.trim().split(/\s+/).slice(0, 3).join('-').replace(/[\\/:*?"<>|]/g, '') || 'art');
+function makeSvg(){
+  const { G, opt } = current, m = 2;
+  const d = traceLoops(G).map(l => 'M' + l.map(p => (p[0] + m) + ' ' + (p[1] + m)).join('L') + 'Z').join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${G.w + 2 * m} ${G.h + 2 * m}" width="${(G.w + 2 * m) * 10}" height="${(G.h + 2 * m) * 10}" shape-rendering="crispEdges">` +
+    `<rect width="100%" height="100%" fill="${opt.paper}"/><path fill="${opt.ink}" fill-rule="evenodd" d="${d}"/></svg>`;
+}
+function makeDxf(){
+  const { G } = current;
+  const s = Math.max(0.001, +$('cellmm').value || 10);
+  const out = ['0','SECTION','2','HEADER','9','$INSUNITS','70','4','0','ENDSEC','0','SECTION','2','ENTITIES'];
+  const f = v => (Math.round(v * 1e6) / 1e6).toString();
+  for (const loop of traceLoops(G)) {
+    out.push('0','POLYLINE','8','KUFIC','66','1','70','1','10','0','20','0','30','0');
+    for (const [x, y] of loop) out.push('0','VERTEX','8','KUFIC','10', f(x * s),'20', f((G.h - y) * s),'30','0');
+    out.push('0','SEQEND','8','KUFIC');
+  }
+  out.push('0','ENDSEC','0','EOF');
+  return out.join('\r\n') + '\r\n';
+}
+function pngBlob(){
+  const { G, opt } = current, m = 2, cell = Math.max(4, Math.min(40, Math.floor(4000 / (G.w + 2 * m))));
+  const c = document.createElement('canvas');
+  c.width = (G.w + 2 * m) * cell; c.height = (G.h + 2 * m) * cell;
+  const x = c.getContext('2d');
+  x.fillStyle = opt.paper; x.fillRect(0, 0, c.width, c.height); x.fillStyle = opt.ink;
+  for (let r = 0; r < G.h; r++) for (let k = 0; k < G.w; k++) if (G.cells[r * G.w + k]) x.fillRect((k + m) * cell, (r + m) * cell, cell, cell);
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+let downloadsNS;
+const downloadsReady = (window.claude && typeof window.claude.use === 'function')
+  ? window.claude.use('downloads').then(ns => (downloadsNS = ns)).catch(() => (downloadsNS = null)) : Promise.resolve(downloadsNS = null);
+function note(msg){ const n = $('saveNote'); n.textContent = msg; n.hidden = !msg; }
+async function save(filename, data){
+  await downloadsReady;
+  if (downloadsNS) {
+    try { await downloadsNS.save({ filename, data }); note('Saved ' + filename + '.'); return true; }
+    catch (e) {
+      if (e && e.code === 'declined') { note(''); return true; }
+      if (e && (e.code === 'rejected_extension' || e.code === 'extension_not_enabled')) return false;
+      note('Could not save the file here (' + (e && e.code || 'error') + ').'); return true;
+    }
+  }
+  const blob = data instanceof Blob ? data : new Blob([data], { type: 'application/octet-stream' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  note('Saved ' + filename + '.');
+  return true;
+}
+$('dlSvg').onclick = () => current && save(fileBase() + '.svg', makeSvg());
+$('dlPng').onclick = async () => { if (current) save(fileBase() + '.png', await pngBlob()); };
+$('dlDxf').onclick = async () => {
+  if (!current) return;
+  const dxf = makeDxf();
+  const ok = await save(fileBase() + '.dxf', dxf);
+  if (!ok) {
+    $('dxfText').value = dxf; $('dxfBox').hidden = false;
+    note('This viewer cannot save .dxf files. Copy the text below into a file named ' + fileBase() + '.dxf, or open this page from your computer to save it directly.');
+  } else $('dxfBox').hidden = true;
+};
+$('copyDxf').onclick = () => {
+  const t = $('dxfText');
+  navigator.clipboard.writeText(t.value).then(() => note('DXF copied.'), () => { t.focus(); t.select(); note('Press Ctrl+C to copy the selected DXF.'); });
+};
+
+
+/* ---------- Font export: Unicode .ttf / .otf ---------- */
+// Bengali shaping rules adapted from BanglaFontMaker (src/bangla.js and src/fontbuilder.js).
+const FT_HAL = 0x09CD, FT_RA = 0x09B0, FT_YA = 0x09AF, FT_NUKTA = 0x09BC;
+const ftCons = cp => (cp >= 0x0995 && cp <= 0x09B9) || cp === 0x09CE || cp === 0x09DC || cp === 0x09DD || cp === 0x09DF;
+const ftMatra = cp => (cp >= 0x09BE && cp <= 0x09CC) || cp === 0x09D7;
+const FT_PRE = new Set([0x09BF, 0x09C7, 0x09C8]), FT_BELOW = new Set([0x09C1, 0x09C2, 0x09C3, 0x09C4]);
+const FT_ORDER = ['ccmp', 'nukt', 'akhn', 'rphf', 'rkrf', 'blwf', 'half', 'pstf', 'vatu', 'cjct', 'init', 'pres', 'abvs', 'blws', 'psts', 'haln', 'calt', 'liga'];
+function ftFeature(c){
+  if (c.length < 2) return 'cmap';
+  if (c.length === 2 && c[0] === FT_RA && c[1] === FT_HAL) return 'rphf';
+  if (c.length === 2 && c[0] === FT_HAL && c[1] === FT_YA) return 'pstf';
+  if (c.length === 2 && c[0] === FT_HAL && ftCons(c[1])) return 'blwf';
+  if (c.length === 2 && c[1] === FT_NUKTA) return 'nukt';
+  if (!c.some(ftMatra)) return c[c.length - 1] === FT_HAL ? 'half' : 'akhn';
+  if (c.some(x => FT_BELOW.has(x))) return 'blws';
+  if (c.some(x => FT_PRE.has(x))) return 'pres';
+  return 'psts';
+}
+// Every letter the font carries: text it stands for, the drawn letter, and the row it joins on
+function fontLetters(){
+  const out = [], add = (chars, id, row) => { const g = glyph(id); if (g) out.push({ chars, g, row }); };
+  for (const c of 'কখগঘঙচছজঝঞটঠডঢণতথদধনপফবভমযরলশষসহ') add(c, 'bn.' + c, 0);
+  add('ড়', 'bn.ড+b1', 0); add('ঢ়', 'bn.ঢ+b1', 0); add('য়', 'bn.য+b1', 0);
+  for (const c of [...'অআইঈউঊঋএঐওঔৎংঃ', ...'ািীুূৃেৈৗ', 'ঁ', '়', '্', 'ঽ', '।', '॥', '৳', ...'০১২৩৪৫৬৭৮৯']) add(c, 'bn.' + c, 0);
+  for (const c of ['্য', '্র', 'র্', '্রু', '্রূ']) add(c, 'bn.' + c, 0);
+  const conj = new Set([...CONJ_COMMON.map(c => 'bn.' + c), ...USED_CONJ, ...Object.keys(edits), ...Object.keys(DEF)]);
+  for (const id of conj) if (/^bn\.[ক-হ](্[ক-হ])+$/.test(id)) add(id.slice(3), id, 0);
+  for (let k = 0; k < 26; k++) { const C = String.fromCharCode(65 + k); add(C, 'la.' + C, BASE0); add(C.toLowerCase(), 'la.' + C, BASE0); }
+  for (let d = 0; d <= 9; d++) add(String(d), 'nu.' + d, BASE0);
+  return out;
+}
+// A letter's outline in font units: one cell = U, baseline at y = 0, the joining row carried into the gap after it
+function letterOutline(g, row, join, U){
+  const W = g.w + 1, H = g.rows.length, G = { w: W, h: H, cells: new Uint8Array(W * H) };
+  for (let r = 0; r < H; r++) for (let c = 0; c < g.w; c++) G.cells[r * W + c] = g.rows[r][c];
+  const end = g.w - g.trail, jr = row + g.top;
+  if (join && !g.below && end > g.lead && jr >= 0 && jr < H && g.rows[jr][end - 1]) G.cells[jr * W + end] = 1;
+  const shift = g.below ? -(g.w + 1) : -g.lead, base = g.top + BASE0 + 1;
+  const loops = traceLoops(G).map(l => l.map(([x, y]) => [(x + shift) * U, (base - y) * U]));
+  return { loops, advance: g.below ? 0 : (g.w - g.lead - g.trail + 1) * U };
+}
+function buildKuficFont(name, opt){
+  const O = window.opentype, U = 100;
+  const glyphs = [], polys = [], cmap = new Map(), names = new Set(), warnings = [];
+  const addGlyph = (gname, unicode, advance, loops) => {
+    let nm = gname, k = 1; while (names.has(nm)) nm = gname + '.' + k++; names.add(nm);
+    const path = new O.Path();
+    for (const l of loops) { path.moveTo(l[0][0], l[0][1]); for (let i = 1; i < l.length; i++) path.lineTo(l[i][0], l[i][1]); path.close(); }
+    // the real left edge: overhanging signs start left of their origin, and renderers place outlines by it
+    const xMin = loops.length ? Math.min(...loops.flat().map(p => p[0])) : 0;
+    glyphs.push(new O.Glyph({ name: nm, unicode, unicodes: unicode !== undefined ? [unicode] : [], advanceWidth: Math.max(0, Math.round(advance)), leftSideBearing: xMin, path }));
+    polys.push(loops);
+    if (unicode !== undefined) cmap.set(unicode, glyphs.length - 1);
+    return glyphs.length - 1;
+  };
+  const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  addGlyph('.notdef', undefined, 500, [box(50, 0, 450, 700), box(100, 650, 400, 50)]);
+  addGlyph('space', 0x20, Math.max(1, opt.gap - 1) * U + U, []);
+  addGlyph('uni00A0', 0xA0, Math.max(1, opt.gap - 1) * U + U, []);
+  addGlyph('uni200C', 0x200C, 0, []);
+  addGlyph('uni200D', 0x200D, 0, []);
+  const letters = fontLetters().map(L => ({ ...L, cps: [...L.chars].map(c => c.codePointAt(0)) }))
+    .sort((a, b) => (a.cps.length > 1) - (b.cps.length > 1) || a.cps[0] - b.cps[0]);
+  const ligs = [];
+  for (const L of letters) {
+    const o = letterOutline(L.g, L.row, opt.join, U);
+    const single = L.cps.length === 1 && !cmap.has(L.cps[0]);
+    const gname = 'uni' + L.cps.map(c => c.toString(16).toUpperCase().padStart(4, '0')).join('');
+    const gid = addGlyph(gname, single ? L.cps[0] : undefined, o.advance, o.loops);
+    if (L.cps.length > 1) ligs.push({ cps: L.cps, gid, feature: ftFeature(L.cps), label: L.chars });
+    else if ([0x09DC, 0x09DD, 0x09DF].includes(L.cps[0])) ligs.push({ cps: [{ 0x09DC: 0x09A1, 0x09DD: 0x09A2, 0x09DF: 0x09AF }[L.cps[0]], FT_NUKTA], gid, feature: 'nukt', label: L.chars });
+  }
+  // Rules in shaping order; each sees what earlier features already made (as in BanglaFontMaker)
+  const rules = new Map(), addRule = (f, r) => { if (!rules.has(f)) rules.set(f, []); rules.get(f).push(r); };
+  const simulate = (seq, feature) => {
+    let cur = seq.slice();
+    for (const f of FT_ORDER.slice(0, Math.max(0, FT_ORDER.indexOf(feature)))) {
+      const rs = (rules.get(f) || []).filter(r => r.input.length > 1).sort((a, b) => b.input.length - a.input.length);
+      if (!rs.length) continue;
+      const next = [];
+      for (let i = 0; i < cur.length;) { const r = rs.find(q => q.input.every((x, k) => cur[i + k] === x)); if (r) { next.push(r.out); i += r.input.length; } else next.push(cur[i++]); }
+      cur = next;
+    }
+    return cur;
+  };
+  const orderOf = f => { const i = FT_ORDER.indexOf(f); return i < 0 ? FT_ORDER.length : i; };
+  const pending = [];
+  for (const l of ligs) {
+    let cps = l.cps.slice();
+    if (cps.some(c => FT_PRE.has(c))) cps = [...cps.filter(c => FT_PRE.has(c)), ...cps.filter(c => !FT_PRE.has(c))];
+    const missing = cps.filter(c => !cmap.has(c));
+    if (missing.length) { warnings.push(l.label); continue; }
+    pending.push({ feature: l.feature, seq: cps.map(c => cmap.get(c)), out: l.gid });
+  }
+  pending.sort((a, b) => orderOf(a.feature) - orderOf(b.feature));
+  for (const p of pending) {
+    const input = simulate(p.seq, p.feature);
+    if (input.length === 1 && input[0] === p.out) continue;
+    addRule(p.feature, { input, out: p.out });
+  }
+  // metrics
+  let yMax = 800, yMin = -250;
+  for (const loops of polys) for (const l of loops) for (const [, y] of l) { yMax = Math.max(yMax, y); yMin = Math.min(yMin, y); }
+  const font = new O.Font({
+    familyName: name, styleName: 'Regular', unitsPerEm: 1000, ascender: yMax, descender: yMin, glyphs,
+    designer: 'NAZM ANWR', copyright: ' ', license: ' ', version: 'Version 1.000', description: 'Square Kufic grid letters'
+  });
+  font.tables.os2 = { usWinAscent: yMax, usWinDescent: -yMin, sTypoAscender: yMax, sTypoDescender: yMin, sTypoLineGap: 0, fsType: 0, usWeightClass: 400 };
+  font.tables.gsub = ftGsub(rules);
+  return { buffer: font.toArrayBuffer(), polys, count: glyphs.length, rules: [...rules.values()].reduce((s, r) => s + r.length, 0), warnings };
+}
+function ftGsub(rules){
+  const lookups = [], featureLookups = new Map();
+  for (const f of [...FT_ORDER, ...[...rules.keys()].filter(f => !FT_ORDER.includes(f))]) {
+    const rs = rules.get(f); if (!rs || !rs.length) continue;
+    const idx = [], ligR = rs.filter(r => r.input.length > 1), sinR = rs.filter(r => r.input.length === 1);
+    if (ligR.length) {
+      const sets = new Map();
+      for (const r of ligR) {
+        if (!sets.has(r.input[0])) sets.set(r.input[0], []);
+        const set = sets.get(r.input[0]), comps = r.input.slice(1);
+        if (!set.some(x => x.components.join() === comps.join())) set.push({ ligGlyph: r.out, components: comps });
+      }
+      const cov = [...sets.keys()].sort((a, b) => a - b);
+      idx.push(lookups.length);
+      lookups.push({ lookupType: 4, lookupFlag: 0, subtables: [{ substFormat: 1, coverage: { format: 1, glyphs: cov }, ligatureSets: cov.map(g => sets.get(g).sort((a, b) => b.components.length - a.components.length)) }] });
+    }
+    if (sinR.length) {
+      const map = new Map(sinR.map(r => [r.input[0], r.out])), cov = [...map.keys()].sort((a, b) => a - b);
+      idx.push(lookups.length);
+      lookups.push({ lookupType: 1, lookupFlag: 0, subtables: [{ substFormat: 2, coverage: { format: 1, glyphs: cov }, substitute: cov.map(g => map.get(g)) }] });
+    }
+    featureLookups.set(f, idx);
+  }
+  const tags = [...featureLookups.keys()].sort();
+  const features = tags.map(tag => ({ tag, feature: { params: 0, lookupListIndexes: featureLookups.get(tag) } }));
+  const langSys = () => ({ reserved: 0, reqFeatureIndex: 0xFFFF, featureIndexes: features.map((_, i) => i) });
+  return { version: 1, scripts: ['DFLT', 'bng2', 'beng', 'latn'].map(tag => ({ tag, script: { defaultLangSys: langSys(), langSysRecords: [] } })), features, lookups };
+}
+// Read an sfnt's tables
+function sfntRead(buf){
+  const dv = new DataView(buf), n = dv.getUint16(4), tables = {};
+  for (let i = 0; i < n; i++) {
+    const o = 12 + 16 * i, tag = String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
+    tables[tag] = new Uint8Array(buf, dv.getUint32(o + 8), dv.getUint32(o + 12)).slice();
+  }
+  return { version: dv.getUint32(0), tables };
+}
+// GDEF classing every glyph as a base glyph: text engines then keep the hanging signs exactly where
+// the letters place them, instead of re-centring them as marks
+function gdefAllBase(numGlyphs){
+  const d = new DataView(new ArrayBuffer(22));
+  d.setUint16(0, 1); d.setUint16(2, 0); d.setUint16(4, 12);
+  d.setUint16(12, 2); d.setUint16(14, 1); d.setUint16(16, 1); d.setUint16(18, Math.max(1, numGlyphs - 1)); d.setUint16(20, 1);
+  return new Uint8Array(d.buffer);
+}
+// The .otf from opentype.js, plus GDEF
+function finishOTF(otf){
+  const { version, tables } = sfntRead(otf);
+  tables.GDEF = gdefAllBase(new DataView(tables.maxp.buffer).getUint16(4));
+  return sfntWrite(tables, version);
+}
+// .ttf: same tables, with the grid outlines written as TrueType glyf/loca instead of CFF
+function toTTF(otf, polys){
+  const { tables } = sfntRead(otf);
+  delete tables['CFF '];
+  tables.GDEF = gdefAllBase(polys.length);
+  let maxPts = 0, maxCont = 0;
+  const recs = polys.map(loops0 => {
+    const loops = loops0.map(l => l.slice().reverse());   // TrueType winds outer contours clockwise
+    if (!loops.length) return new Uint8Array(0);
+    const pts = loops.flat(), np = pts.length;
+    maxPts = Math.max(maxPts, np); maxCont = Math.max(maxCont, loops.length);
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const size = 10 + 2 * loops.length + 2 + np + 4 * np, buf = new DataView(new ArrayBuffer(size + ((4 - size % 4) % 4)));
+    buf.setInt16(0, loops.length); buf.setInt16(2, Math.min(...xs)); buf.setInt16(4, Math.min(...ys)); buf.setInt16(6, Math.max(...xs)); buf.setInt16(8, Math.max(...ys));
+    let o = 10, end = -1;
+    for (const l of loops) { end += l.length; buf.setUint16(o, end); o += 2; }
+    buf.setUint16(o, 0); o += 2;
+    for (let i = 0; i < np; i++) buf.setUint8(o++, 1);
+    let px = 0; for (const [x] of pts) { buf.setInt16(o, x - px); o += 2; px = x; }
+    let py = 0; for (const [, y] of pts) { buf.setInt16(o, y - py); o += 2; py = y; }
+    return new Uint8Array(buf.buffer);
+  });
+  const glyf = new Uint8Array(recs.reduce((s, r) => s + r.length, 0)), loca = new DataView(new ArrayBuffer(4 * (recs.length + 1)));
+  let off = 0; recs.forEach((r, i) => { loca.setUint32(4 * i, off); glyf.set(r, off); off += r.length; }); loca.setUint32(4 * recs.length, off);
+  tables.glyf = glyf; tables.loca = new Uint8Array(loca.buffer);
+  const maxp = new DataView(new ArrayBuffer(32));
+  maxp.setUint32(0, 0x00010000); maxp.setUint16(4, polys.length); maxp.setUint16(6, maxPts); maxp.setUint16(8, maxCont); maxp.setUint16(14, 2);
+  tables.maxp = new Uint8Array(maxp.buffer);
+  new DataView(tables.head.buffer).setInt16(50, 1);   // long loca offsets
+  return sfntWrite(tables, 0x00010000);
+}
+// Write tables into an sfnt, with checksums and head.checkSumAdjustment
+function sfntWrite(tables, version){
+  new DataView(tables.head.buffer).setUint32(8, 0);
+  const tags = Object.keys(tables).sort(), nt = tags.length;
+  const pad = len => len + ((4 - len % 4) % 4);
+  let total = 12 + 16 * nt; for (const t of tags) total += pad(tables[t].length);
+  const out = new Uint8Array(total), od = new DataView(out.buffer);
+  const es = Math.floor(Math.log2(nt)), sr = 16 * 2 ** es;
+  od.setUint32(0, version); od.setUint16(4, nt); od.setUint16(6, sr); od.setUint16(8, es); od.setUint16(10, nt * 16 - sr);
+  const sum = (bytes, start, len) => { let s = 0; for (let i = 0; i < len; i += 4) s = (s + ((bytes[start + i] << 24) | (bytes[start + i + 1] << 16) | (bytes[start + i + 2] << 8) | bytes[start + i + 3])) >>> 0; return s; };
+  let p = 12 + 16 * nt, headAt = 0;
+  tags.forEach((t, i) => {
+    const d = tables[t], r = 12 + 16 * i;
+    out.set(d, p);
+    for (let k = 0; k < 4; k++) od.setUint8(r + k, t.charCodeAt(k));
+    od.setUint32(r + 4, sum(out, p, pad(d.length))); od.setUint32(r + 8, p); od.setUint32(r + 12, d.length);
+    if (t === 'head') headAt = p;
+    p += pad(d.length);
+  });
+  od.setUint32(headAt + 8, (0xB1B0AFBA - sum(out, 0, total)) >>> 0);
+  return out.buffer;
+}
+// .otf is not on the viewer's save list, so it travels in a .zip there
+function zipOne(name, data){
+  const nm = new TextEncoder().encode(name), d = new Uint8Array(data);
+  let c = ~0; for (const b of d) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } c = ~c >>> 0;
+  const out = new Uint8Array(30 + nm.length + d.length + 46 + nm.length + 22), v = new DataView(out.buffer);
+  v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint32(14, c, true); v.setUint32(18, d.length, true); v.setUint32(22, d.length, true); v.setUint16(26, nm.length, true);
+  out.set(nm, 30); out.set(d, 30 + nm.length);
+  const cd = 30 + nm.length + d.length;
+  v.setUint32(cd, 0x02014b50, true); v.setUint16(cd + 4, 20, true); v.setUint16(cd + 6, 20, true); v.setUint32(cd + 16, c, true); v.setUint32(cd + 20, d.length, true); v.setUint32(cd + 24, d.length, true); v.setUint16(cd + 28, nm.length, true);
+  out.set(nm, cd + 46);
+  const e = cd + 46 + nm.length;
+  v.setUint32(e, 0x06054b50, true); v.setUint16(e + 8, 1, true); v.setUint16(e + 10, 1, true); v.setUint32(e + 12, 46 + nm.length, true); v.setUint32(e + 16, cd, true);
+  return out;
+}
+let otLoading = null;
+function loadOpentype(){
+  if (window.opentype) return Promise.resolve(window.opentype);
+  if (!otLoading) otLoading = new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/opentype.js@2.0.0/dist/opentype.min.js';
+    sc.onload = () => res(window.opentype); sc.onerror = () => { otLoading = null; rej(new Error('load')); };
+    document.head.appendChild(sc);
+  });
+  return otLoading;
+}
+$('dlFont').onclick = async () => {
+  const name = ($('fontName').value.trim() || 'Square Kufic').replace(/[^\w \-]/g, '').slice(0, 40) || 'Square Kufic';
+  const fmt = $('fontFmt').value, file = name.replace(/\s+/g, '-');
+  note('Building the font…');
+  try { await loadOpentype(); }
+  catch (e) { note('Could not load the font tools. Check your internet connection and try again.'); return; }
+  let res;
+  try { res = buildKuficFont(name, readOpts()); }
+  catch (e) { note('The font could not be built: ' + (e && e.message || e)); return; }
+  const data = fmt === 'ttf' ? toTTF(res.buffer, res.polys) : finishOTF(res.buffer);
+  const msg = res.count + ' letters and ' + res.rules + ' shaping rules.';
+  if (fmt === 'otf') { const ok = await save(file + '.otf', new Blob([data])); if (!ok) await save(file + '.otf.zip', new Blob([zipOne(file + '.otf', data)])); }
+  else await save(file + '.ttf', new Blob([data]));
+  const n = $('saveNote'); if (!n.hidden && /^Saved/.test(n.textContent)) n.textContent += ' ' + msg;
+};
+
+/* ---------- Letter editor ---------- */
+const edCanvas = $('edCanvas');
+let edId = null, work = null, drag = null, hover = null;
+const undoStack = [], redoStack = [];
+const DOTTED = [];
+{
+  const add = (id, label) => { if (!DOTTED.some(d => d.id === id)) DOTTED.push({ id, label }); };
+  for (const [ch, d] of Object.entries(AR_DOTS)) {
+    const g = AR_GROUP[ch];
+    const single = AR_RIGHT_ONLY.has(g) || g === 'tah' || g === 'heh';
+    const forms = single ? [[arGlyphId(g, false), '']] : [[arGlyphId(g, true), '  start/middle'], [arGlyphId(g, false), '  end']];
+    for (const [b, suf] of forms) add(b + '+' + d, ch + suf);
+  }
+  add('bn.ড+b1', 'ড়'); add('bn.ঢ+b1', 'ঢ়'); add('bn.য+b1', 'য়');
+}
+// every conjunct in the reference glyph set (glyphset.js) that the maker draws as one letter
+const CONJ_COMMON = 'ক্ক ক্ট ক্ত ক্ন ক্ব ক্ম ক্ল ক্ষ ক্স খ্ব গ্গ গ্দ গ্ধ গ্ন গ্ব গ্ম গ্ল ঘ্ন ঘ্ব ঙ্ক ঙ্খ ঙ্গ ঙ্ঘ ঙ্ম চ্চ চ্ছ চ্ঞ চ্ন চ্ব ছ্ব জ্জ জ্ঝ জ্ঞ জ্ব ঞ্চ ঞ্ছ ঞ্জ ঞ্ঝ ট্ট ট্ব ট্ম ড্গ ড্ড ড্ব ড্ম ণ্ট ণ্ঠ ণ্ড ণ্ঢ ণ্ণ ণ্ন ণ্ব ণ্ম ত্ত ত্থ ত্ন ত্ব ত্ম ত্ল থ্ব দ্গ দ্ঘ দ্দ দ্ধ দ্ন দ্ব দ্ভ দ্ম ধ্ন ধ্ব ধ্ম ন্ট ন্ঠ ন্ড ন্ত ন্থ ন্দ ন্ধ ন্ন ন্ব ন্ম ন্স প্ট প্ত প্ন প্প প্ম প্ল প্স ফ্ট ফ্ল ব্জ ব্ঝ ব্ড ব্ঢ ব্দ ব্ধ ব্ব ব্ভ ব্ল ভ্ল ম্ত ম্দ ম্ন ম্প ম্ফ ম্ব ম্ভ ম্ম ম্ল ল্ক ল্গ ল্ঘ ল্ট ল্ড ল্ঢ ল্দ ল্প ল্ফ ল্ব ল্ম ল্ল শ্চ শ্ছ শ্ত শ্ন শ্ব শ্ম শ্ল ষ্ক ষ্ট ষ্ঠ ষ্ণ ষ্প ষ্ফ ষ্ব ষ্ম স্ক স্খ স্ট স্ত স্থ স্ন স্প স্ফ স্ব স্ম স্ল হ্ণ হ্ন হ্ব হ্ম হ্ল ক্ত্ব ক্ষ্ণ ক্ষ্ন ক্ষ্ব ক্ষ্ম গ্ধ্ব ঙ্ক্ষ চ্ছ্ব জ্জ্ব ঞ্চ্ব ত্ত্ব দ্দ্ব দ্ধ্ব ন্ত্ব ন্দ্ব ন্ধ্ব স্ত্ব স্প্ল ঙ্ক্ত'.split(' ');
+function idsFor(script){
+  const base = Object.keys(DEF).filter(id => id.startsWith(script + '.'))
+    .concat(DOTTED.filter(d => d.id.startsWith(script + '.')).map(d => d.id));
+  if (script === 'bn') {
+    const conj = ['bn.্রু', 'bn.্রূ', ...USED_CONJ, ...Object.keys(edits).filter(k => k.startsWith('bn.') && k.includes('\u09CD') && !DEF[k]), ...CONJ_COMMON.map(c => 'bn.' + c)];
+    for (const id of conj) if (!base.includes(id)) base.push(id);
+  }
+  return base;
+}
+// ো and ৌ wrap round their consonant, built from ে + া and ে + ৗ; Find brings up both parts
+const BN_LABEL = { 'bn.\u09BC': '\u09BC  নুক্তা', 'bn.\u0981': '\u0981  চন্দ্রবিন্দু', 'bn.\u09CD': '\u09CD  হসন্ত', 'bn.।': '।  দাঁড়ি', 'bn.॥': '॥  দুই দাঁড়ি', 'bn.৳': '৳  টাকা', 'bn.ঽ': 'ঽ  অবগ্রহ', 'bn.ে': 'ে  also the left part of ো ৌ', 'bn.া': 'া  also the right part of ো', 'bn.ৗ': 'ৗ  right part of ৌ',
+  'bn.্য': '্য  য-ফলা', 'bn.্র': '্র  র-ফলা', 'bn.র্': 'র্  রেফ', 'bn.্রু': '্রু  র-ফলা with ু', 'bn.্রূ': '্রূ  র-ফলা with ূ' };
+const FIND_ALIAS = { '\u09CB': ['bn.ে', 'bn.া'], '\u09CC': ['bn.ে', 'bn.ৗ'], '\u09C7\u09BE': ['bn.ে', 'bn.া'], '\u09C7\u09D7': ['bn.ে', 'bn.ৗ'] };
+function labelFor(id){ const d = DOTTED.find(x => x.id === id); return AR_LABEL[id] || BN_LABEL[id] || (d && d.label) || id.slice(3); }
+function mini(g, px){
+  const c = document.createElement('canvas'); const s = px;
+  c.width = g.w * s; c.height = g.rows.length * s;
+  const x = c.getContext('2d');
+  x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#000';
+  for (let r = 0; r < g.rows.length; r++) for (let k = 0; k < g.w; k++) if (g.rows[r][k]) x.fillRect(k * s, r * s, s, s);
+  return c;
+}
+// A small pop-up menu, opened by press-and-hold
+const ctxMenu = document.createElement('div');
+ctxMenu.className = 'ctx'; ctxMenu.setAttribute('role', 'menu'); ctxMenu.hidden = true;
+document.body.appendChild(ctxMenu);
+function showMenu(x, y, items){
+  ctxMenu.textContent = '';
+  for (const it of items) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = it.label; b.disabled = !!it.disabled;
+    b.onclick = () => { hideMenu(); it.run(); };
+    ctxMenu.appendChild(b);
+  }
+  ctxMenu.hidden = false;
+  const r = ctxMenu.getBoundingClientRect();
+  ctxMenu.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  ctxMenu.style.top = Math.max(8, Math.min(y + 8, innerHeight - r.height - 8)) + 'px';
+  const first = ctxMenu.querySelector('button:not(:disabled)'); if (first) first.focus({ preventScroll: true });
+}
+function hideMenu(){ ctxMenu.hidden = true; }
+document.addEventListener('pointerdown', ev => { if (!ctxMenu.hidden && !ctxMenu.contains(ev.target)) hideMenu(); }, true);
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') hideMenu(); });
+window.addEventListener('scroll', () => { if (!ctxMenu.hidden) hideMenu(); }, true);
+// Calls cb(x, y) after a still press of about half a second with a finger or pen.
+// withContext: right-click (and Android's own long-press event) opens it too.
+function onHold(el, cb, withContext){
+  let timer = null, sx = 0, sy = 0, fired = false;
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  el.addEventListener('pointerdown', ev => {
+    fired = false;
+    if (ev.pointerType === 'mouse') return;
+    sx = ev.clientX; sy = ev.clientY; cancel();
+    timer = setTimeout(() => { timer = null; fired = true; cb(sx, sy); }, 500);
+  });
+  el.addEventListener('pointermove', ev => { if (timer && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 10) cancel(); });
+  el.addEventListener('pointerup', cancel); el.addEventListener('pointercancel', cancel);
+  el.addEventListener('click', ev => { if (fired) { fired = false; ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
+  el.addEventListener('contextmenu', ev => {
+    ev.preventDefault();
+    if (withContext && !fired && ctxMenu.hidden) { fired = ev.pointerType !== 'mouse' && ev.button !== 2; cb(ev.clientX, ev.clientY); }
+  });
+}
+// The letters the list shows, in order (current tab, or what Find matches)
+function shownIds(){
+  const q = $('edFind').value.trim();
+  const script = document.querySelector('input[name=edScript]:checked').value;
+  const ids = q
+    ? (FIND_ALIAS[q.normalize('NFC')] || FIND_ALIAS[q] || ['bn', 'la', 'nu'].flatMap(idsFor).filter(id => labelFor(id).includes(q) || id.slice(3) === q.toUpperCase()))
+    : (script === 'la' ? idsFor('la').concat(idsFor('nu')) : idsFor(script));   // English tab holds A–Z and 0–9
+  // any conjunct typed into Find can be drawn, even if it is not listed yet
+  if (q && !ids.length && /^[\u0995-\u09B9](\u09CD[\u0995-\u09B9])+$/.test(q)) ids.push('bn.' + q);
+  return ids;
+}
+// Previous / Next under the grid step through that list
+function stepLetter(d){
+  const ids = shownIds(); if (!ids.length) return;
+  const i = ids.indexOf(edId);
+  // keep the page still: the buttons stay where they are on screen, even if the new grid is taller or shorter
+  const btn = $(d > 0 ? 'edNext' : 'edPrev'), before = btn.getBoundingClientRect().top;
+  edId = ids[i < 0 ? (d > 0 ? 0 : ids.length - 1) : (i + d + ids.length) % ids.length];
+  work = null; drag = null; listGlyphs(); drawEditor();
+  const shift = btn.getBoundingClientRect().top - before;
+  if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+}
+function syncStepButtons(){
+  const ids = shownIds(), i = ids.indexOf(edId), name = id => labelFor(id).split('  ')[0];
+  const prev = ids.length ? ids[i < 0 ? ids.length - 1 : (i - 1 + ids.length) % ids.length] : null;
+  const next = ids.length ? ids[i < 0 ? 0 : (i + 1) % ids.length] : null;
+  $('edPrev').disabled = $('edNext').disabled = !ids.length || (ids.length === 1 && i === 0);
+  $('edPrev').textContent = '← ' + (prev ? 'Previous: ' + name(prev) : 'Previous');
+  $('edNext').textContent = (next ? 'Next: ' + name(next) : 'Next') + ' →';
+}
+function listGlyphs(){
+  const q = $('edFind').value.trim();
+  const ids = shownIds();
+  syncStepButtons();
+  const box = $('glyphs'); box.textContent = '';
+  if (!ids.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'No letter matches “' + q + '”.'; box.appendChild(p); return; }
+  for (const id of ids) {
+    const g = glyph(id);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'gbtn' + (edits[id] ? ' edited' : '');
+    b.setAttribute('aria-pressed', String(id === edId));
+    b.appendChild(mini(g, 5));
+    const sm = document.createElement('small'); sm.textContent = (edits[id] ? '● ' : '') + labelFor(id).split('  ')[0];
+    b.appendChild(sm);
+    b.title = labelFor(id);
+    b.onclick = () => { edId = id; work = null; listGlyphs(); drawEditor(); };
+    // press and hold (or right-click) a letter: Copy
+    onHold(b, (x, y) => showMenu(x, y, [{ label: 'Copy ' + labelFor(id).split('  ')[0], run: () => copyLetter(id) }]), true);
+    box.appendChild(b);
+  }
+}
+const clone = rows => rows.map(r => [...r]);
+function edArt(){ return parseArt(edits[edId] || defaultArt(edId)); }
+function edRows(){ return edArt().rows.map(r => [...r]); }
+function edTop(){ return edArt().top; }
+function normDefault(id){ const d = parseArt(defaultArt(id)); return artString(d.rows, d.top); }
+function applyArt(id, art){
+  if (art === null) delete edits[id]; else edits[id] = art;
+  stamp(id); saveEdits(); cache.clear(); syncJson(); listGlyphs(); drawEditor(); build();
+}
+function commitRows(rows, top = edTop()){
+  const id = edId, before = edits[id] ?? null;
+  const art2 = artString(rows, top);
+  const after = art2 === normDefault(id) ? null : art2;
+  if (after === before) { drawEditor(); return; }
+  undoStack.push({ id, before, after }); if (undoStack.length > 300) undoStack.shift();
+  redoStack.length = 0;
+  applyArt(id, after);
+}
+function undo(){ const u = undoStack.pop(); if (!u) return; redoStack.push(u); edId = u.id; work = null; applyArt(u.id, u.before); }
+function redo(){ const u = redoStack.pop(); if (!u) return; undoStack.push(u); edId = u.id; work = null; applyArt(u.id, u.after); }
+
+const ED = 34;
+function drawEditor(){
+  const x = edCanvas.getContext('2d');
+  $('edUndo').disabled = !undoStack.length; $('edRedo').disabled = !redoStack.length;
+  if (!edId) { edCanvas.width = 300; edCanvas.height = 120; x.clearRect(0, 0, 300, 120); $('edTitle').textContent = 'Pick a letter'; return; }
+  $('edTitle').textContent = labelFor(edId);
+  const rows = work || edRows(), w = rows[0].length, H = rows.length, top = drag ? drag.top : edTop();
+  edCanvas.width = w * ED + 1; edCanvas.height = H * ED + 1;
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue('--ink').trim(), line = css.getPropertyValue('--line').trim(), muted = css.getPropertyValue('--muted').trim(),
+        warn = css.getPropertyValue('--warn').trim(), bg = css.getPropertyValue('--bg').trim(), acc = css.getPropertyValue('--accent').trim();
+  x.fillStyle = bg; x.fillRect(0, 0, edCanvas.width, edCanvas.height);
+  for (let r = 0; r < H; r++) for (let c = 0; c < w; c++) {
+    if (rows[r][c] === '#') { x.fillStyle = (r % 2 && c % 2) ? warn : ink; x.fillRect(c * ED + 1, r * ED + 1, ED - 1, ED - 1); }
+    else if (r % 2 === 0 && c % 2 === 0) { x.fillStyle = muted; x.globalAlpha = .45; x.fillRect(c * ED + ED / 2 - 3, r * ED + ED / 2 - 3, 6, 6); x.globalAlpha = 1; }
+  }
+  x.strokeStyle = line; x.lineWidth = 1; x.beginPath();
+  for (let c = 0; c <= w; c++) { x.moveTo(c * ED + .5, 0); x.lineTo(c * ED + .5, H * ED); }
+  for (let r = 0; r <= H; r++) { x.moveTo(0, r * ED + .5); x.lineTo(w * ED, r * ED + .5); }
+  x.stroke();
+  // standard height (dashed) and baseline (solid)
+  x.strokeStyle = acc; x.lineWidth = 1.5; x.setLineDash([6, 4]); x.beginPath();
+  if (top > 0) { x.moveTo(0, top * ED); x.lineTo(w * ED, top * ED); }
+  if (H > top + GMAX) { x.moveTo(0, (top + GMAX) * ED); x.lineTo(w * ED, (top + GMAX) * ED); }
+  x.stroke(); x.setLineDash([]);
+  x.lineWidth = 2; x.beginPath(); x.moveTo(0, (top + BASE0 + 1) * ED); x.lineTo(w * ED, (top + BASE0 + 1) * ED); x.stroke();
+  if (hover && !drag) { x.strokeStyle = acc; x.lineWidth = 2; x.strokeRect(hover[1] * ED + 2, hover[0] * ED + 2, ED - 3, ED - 3); }
+  syncGridSlider();
+}
+// The grid takes every touch for drawing, so a slider moves a wide letter left and right instead of swiping
+const gridWrap = edCanvas.parentElement, gridSlider = $('edScroll');
+function syncGridSlider(){
+  // the grid gets the width left beside the + / − columns, so those always stay on screen
+  const pane = gridWrap.closest('.edit-pane'), side = gridWrap.previousElementSibling;
+  if (pane && side) gridWrap.style.maxWidth = Math.max(120, pane.clientWidth - 2 * (side.offsetWidth + 6)) + 'px';
+  const max = Math.max(0, gridWrap.scrollWidth - gridWrap.clientWidth);
+  gridSlider.hidden = max < 2;
+  gridSlider.max = String(max);
+  gridSlider.value = String(Math.min(max, gridWrap.scrollLeft));
+}
+gridSlider.addEventListener('input', () => { gridWrap.scrollLeft = +gridSlider.value; });
+gridWrap.addEventListener('scroll', () => { gridSlider.value = String(gridWrap.scrollLeft); });
+window.addEventListener('resize', () => requestAnimationFrame(syncGridSlider));
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function pointAt(ev, w, h = GMAX){
+  const b = edCanvas.getBoundingClientRect();
+  const px = (ev.clientX - b.left) * edCanvas.width / b.width / ED, py = (ev.clientY - b.top) * edCanvas.height / b.height / ED;
+  return [clamp(Math.floor(py), 0, h - 1), clamp(Math.floor(px), 0, w - 1)];
+}
+function path(a, b){ // straight run, or an L (across first, then down) between two cells
+  const out = [[a[0], a[1]]]; let [r, c] = a;
+  while (c !== b[1]) { c += Math.sign(b[1] - c); out.push([r, c]); }
+  while (r !== b[0]) { r += Math.sign(b[0] - r); out.push([r, c]); }
+  return out;
+}
+function paint(cells){ for (const [r, c] of cells) if (work[r] && work[r][c] !== undefined) work[r][c] = drag.val; }
+function shapeTo(p){ paint(path(drag.last, p)); drag.last = p; }
+edCanvas.addEventListener('contextmenu', ev => ev.preventDefault());
+edCanvas.addEventListener('pointerdown', ev => {
+  if (!edId) return;
+  ev.preventDefault();
+  const base = edRows(), w = base[0].length, p = pointAt(ev, w, base.length);
+  // the first cell decides: empty fills, filled clears (right-click always clears)
+  const val = (ev.button === 2 || base[p[0]][p[1]] === '#') ? '.' : '#';
+  work = clone(base);
+  drag = { val, last: p, top: edTop() };
+  try { edCanvas.setPointerCapture(ev.pointerId); } catch (e) {}
+  shapeTo(p); drawEditor();
+});
+edCanvas.addEventListener('pointermove', ev => {
+  if (!edId) return;
+  const cur = work || edRows(), w = cur[0].length, p = pointAt(ev, w, cur.length);
+  if (!drag) { hover = p; drawEditor(); return; }
+  shapeTo(p); drawEditor();
+});
+const endDrag = () => { if (!drag) return; const rows = work, top = drag.top; drag = null; work = null; commitRows(rows, top); };
+edCanvas.addEventListener('pointerup', endDrag);
+edCanvas.addEventListener('pointercancel', () => { drag = null; work = null; drawEditor(); });
+edCanvas.addEventListener('pointerleave', () => { hover = null; if (!drag) drawEditor(); });
+
+// one row or column at a time; top and bottom only trim rows added beyond the standard height
+const resize = (f, why) => {
+  if (!edId) return;
+  const a = edArt(), out = f(a.rows.map(r => [...r]), a.top);
+  if (out) commitRows(out.rows, out.top); else if (why) $('edClipNote').textContent = why;
+};
+const blank = rows => Array(rows[0].length).fill('.');
+$('addL').onclick = () => resize((rows, top) => ({ rows: rows.map(r => ['.', ...r]), top }));
+$('addR').onclick = () => resize((rows, top) => ({ rows: rows.map(r => [...r, '.']), top }));
+$('addT').onclick = () => resize((rows, top) => ({ rows: [blank(rows), ...rows], top: top + 1 }));
+$('addB').onclick = () => resize((rows, top) => ({ rows: [...rows, blank(rows)], top }));
+$('remL').onclick = () => resize((rows, top) => rows[0].length > 1 ? { rows: rows.map(r => r.slice(1)), top } : null, 'A letter needs at least one column.');
+$('remR').onclick = () => resize((rows, top) => rows[0].length > 1 ? { rows: rows.map(r => r.slice(0, -1)), top } : null, 'A letter needs at least one column.');
+$('remT').onclick = () => resize((rows, top) => top >= 1 ? { rows: rows.slice(1), top: top - 1 } : null, 'Only rows added with + above the dashed line can be removed from the top.');
+$('remB').onclick = () => resize((rows, top) => rows.length - top > GMAX ? { rows: rows.slice(0, -1), top } : null, 'Only rows added with + below the dashed line can be removed from the bottom.');
+$('edClear').onclick = () => { if (edId) commitRows(edRows().map(r => r.map(() => '.')), edTop()); };
+$('edReset').onclick = () => { if (edId) { const d = parseArt(defaultArt(edId)); commitRows(d.rows.map(r => [...r]), d.top); } };
+$('edUndo').onclick = undo; $('edRedo').onclick = redo;
+$('edPrev').onclick = () => stepLetter(-1); $('edNext').onclick = () => stepLetter(1);
+// Copy one letter's grid and paste it over another (paste can be undone)
+let letterClip = null;
+function copyLetter(id = edId){
+  if (!id) return;
+  if (id !== edId) { const a = parseArt(edits[id] || defaultArt(id)); letterClip = { rows: a.rows.map(r => [...r]), top: a.top, label: labelFor(id).replace(/  /g, ' ') }; }
+  else letterClip = { rows: clone(work || edRows()), top: drag ? drag.top : edTop(), label: labelFor(edId).replace(/  /g, ' ') };
+  $('edPaste').disabled = false; $('edPaste').title = 'Paste ' + letterClip.label;
+  $('edClipNote').textContent = 'Copied ' + letterClip.label + '. Pick another letter and paste.';
+}
+function pasteLetter(){
+  if (!edId || !letterClip) return;
+  commitRows(clone(letterClip.rows), letterClip.top);
+  $('edClipNote').textContent = 'Pasted ' + letterClip.label + ' into ' + labelFor(edId).replace(/  /g, ' ') + '. Undo brings the old shape back.';
+}
+$('edCopy').onclick = () => copyLetter(); $('edPaste').onclick = pasteLetter;
+// press and hold on the grid (touch or pen): Paste; a mouse keeps drawing, and right-click still erases
+onHold(edCanvas, (x, y) => {
+  if (!edId) return;
+  drag = null; work = null; drawEditor();   // the hold opens the menu instead of painting the cell
+  showMenu(x, y, [
+    { label: letterClip ? 'Paste ' + letterClip.label : 'Paste (copy a letter first)', disabled: !letterClip, run: pasteLetter },
+    { label: 'Copy ' + labelFor(edId).split('  ')[0], run: () => copyLetter() }
+  ]);
+}, false);
+document.addEventListener('keydown', ev => {
+  if (!(ev.ctrlKey || ev.metaKey) || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
+  const k = ev.key.toLowerCase();
+  const pageTextSelected = String((window.getSelection && window.getSelection()) || '').length > 0;
+  if (k === 'c' && edId && !pageTextSelected) { ev.preventDefault(); copyLetter(); }
+  else if (k === 'v' && edId && letterClip) { ev.preventDefault(); pasteLetter(); }
+  else if (k === 'z' && !ev.shiftKey && undoStack.length) { ev.preventDefault(); undo(); }
+  else if ((k === 'y' || (k === 'z' && ev.shiftKey)) && redoStack.length) { ev.preventDefault(); redo(); }
+});
+$('edFind').addEventListener('input', listGlyphs);
+$('goEdit').onclick = () => $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+function syncJson(){ $('edJson').value = Object.keys(edits).length ? JSON.stringify(edits, null, 1) : ''; }
+$('copyJson').onclick = () => { const t = $('edJson'); navigator.clipboard.writeText(t.value).catch(() => { t.focus(); t.select(); }); };
+$('applyJson').onclick = () => {
+  try {
+    const obj = JSON.parse($('edJson').value || '{}');
+    for (const [k, v] of Object.entries(obj)) if (defaultArt(k) && typeof v === 'string' && /^(\^\d+\|)?[#.\/]+$/.test(v)) { edits[k] = v; stamp(k); }
+    saveEdits(); cache.clear(); listGlyphs(); drawEditor(); build(); syncJson();
+  } catch (e) { $('edJson').setCustomValidity('That is not valid JSON.'); $('edJson').reportValidity(); setTimeout(() => $('edJson').setCustomValidity(''), 2000); }
+};
+const clearBtn = $('clearJson'); let clearArmed = false;
+clearBtn.onclick = () => {
+  if (!clearArmed) { clearArmed = true; clearBtn.textContent = 'Click again to reset all'; setTimeout(() => { clearArmed = false; clearBtn.textContent = 'Reset all letters'; }, 3000); return; }
+  for (const k of new Set([...Object.keys(edits), ...Object.keys(times)])) stamp(k);
+  edits = {}; undoStack.length = 0; redoStack.length = 0; saveEdits(); cache.clear(); syncJson(); listGlyphs(); drawEditor(); build();
+  clearArmed = false; clearBtn.textContent = 'Reset all letters';
+};
+document.querySelectorAll('input[name=edScript]').forEach(r => r.addEventListener('change', () => { $('edFind').value = ''; edId = null; work = null; listGlyphs(); drawEditor(); }));
+
+/* ---------- Wiring ---------- */
+$('txt').value = 'আমার সোনার বাংলা';
+document.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => {
+  $('txt').value = b.dataset.ex;
+  document.querySelector(`input[name=mode][value=${b.dataset.mode}]`).checked = true;
+  build();
+}));
+['txt','lines','justify','center','join','gap','frame','dots','fill','ink','paper','grid'].forEach(id => $(id).addEventListener('input', build));
+let touching = false, touchVal = null;
+$('touch').onclick = () => {
+  touching = !touching;
+  $('touch').setAttribute('aria-pressed', String(touching));
+  art.classList.toggle('editing', touching);
+};
+$('touchClear').onclick = () => { hand.clear(); build(); };
+function touchCell(ev){
+  if (!current || !current.cell) return null;
+  const b = art.getBoundingClientRect(), k = current.Wpx / b.width;
+  const c = Math.floor(((ev.clientX - b.left) * k) / current.cell) - current.margin;
+  const r = Math.floor(((ev.clientY - b.top) * k) / current.cell) - current.margin;
+  const G = current.G;
+  return (r >= 0 && c >= 0 && r < G.h && c < G.w) ? r * G.w + c : null;
+}
+function paintCell(i){
+  if (i === null || current.G.cells[i] === touchVal) return;
+  current.G.cells[i] = touchVal; hand.set(i, touchVal); draw();
+}
+art.addEventListener('pointerdown', ev => {
+  if (!touching) return;
+  const i = touchCell(ev); if (i === null) return;
+  touchVal = current.G.cells[i] ? 0 : 1;
+  try { art.setPointerCapture(ev.pointerId); } catch (e) {}
+  paintCell(i);
+});
+art.addEventListener('pointermove', ev => { if (touching && touchVal !== null) paintCell(touchCell(ev)); });
+const endTouch = () => { if (touchVal !== null) { touchVal = null; $('touchClear').hidden = !hand.size; } };
+art.addEventListener('pointerup', endTouch); art.addEventListener('pointercancel', endTouch);
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', build));
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 120); });
+syncJson(); listGlyphs(); drawEditor(); build();
+// Sync letters with the account: on open, when coming back online, and live while the page is open
+let cloudStarting = false, cloudWatch = null;
+function adopt(m){
+  edits = m.edits; times = m.times; saveLocal();
+  cache.clear(); syncJson(); listGlyphs(); if (!drag) drawEditor(); build();
+}
+async function startCloud(){
+  if (cloudStarting || cloudDoc || !(window.claude && typeof window.claude.use === 'function')) return;
+  cloudStarting = true;
+  try {
+    let db = null;
+    try { db = await window.claude.use('db'); } catch (e) { db = null; }
+    if (!db) return;
+    const ref = db.doc('letters/custom');
+    let snap;
+    try { snap = await ref.get(); }
+    catch (e) { cloudStatus('Offline: your letters are saved in this browser and will upload when you are back online.'); return; }
+    const d = (snap.exists && snap.data()) || {};
+    const m = mergeLetters(d.edits || {}, d.times || {});
+    // keep this browser's previous letters before the account's copy replaces any of them
+    if (m.accountWins) try { localStorage.setItem(LS_KEY + '-backup', JSON.stringify({ edits, times, savedAt: new Date().toISOString() })); } catch (e) {}
+    adopt(m);
+    cloudDoc = ref;
+    if (m.localWins || !d.times) pushCloud();
+    else cloudStatus(Object.keys(edits).length ? 'Your letters are saved to your account.' : 'Letters you draw save to your account.');
+    if (!cloudWatch) cloudWatch = ref.onSnapshot(sn => {
+      if (!sn.exists || sn.metadata.hasPendingWrites) return;
+      const dd = sn.data() || {};
+      const mm = mergeLetters(dd.edits || {}, dd.times || {});
+      if (mm.accountWins) { adopt(mm); cloudStatus('Updated with letters from your other device.'); }
+    }, () => { cloudWatch = null; });
+  } finally { cloudStarting = false; }
+}
+startCloud();
+</script>
