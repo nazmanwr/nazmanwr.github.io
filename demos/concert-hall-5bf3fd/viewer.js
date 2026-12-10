@@ -36,7 +36,7 @@ const DRAWINGS = {
     ['Section C-C — Cross, foyer', 'drawings/section-cc.png']
   ]
 };
-const MODELS = { model: 'model.glb?v=2', structure: 'structure.glb?v=2' };
+const MODELS = { model: 'model.glb?v=3', structure: 'structure.glb?v=3' };
 
 /* --- 3D ------------------------------------------------------------------- */
 
