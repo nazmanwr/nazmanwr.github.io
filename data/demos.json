@@ -192,6 +192,15 @@
       "slug": "cb-walkthrough-89b88c",
       "date": "2026-12-07",
       "notes": "Walk through the café at night in the browser — WASD or arrow keys on a computer, hold and slide on a phone. 60 MB: open it once on wifi before the meeting."
+    },
+    {
+      "title": "Concert Hall",
+      "title_bn": "কনসার্ট হল",
+      "client": "Nazm Anwr",
+      "type": "app",
+      "slug": "concert-hall-5bf3fd",
+      "date": "2026-12-10",
+      "notes": "Revit model of the concert hall: steel frame, exposed brick, arches and jali, the open-air green and bandshell, and the boundary wall. Drag to orbit, pinch to zoom. 9 MB: open it once on wifi before the meeting."
     }
   ]
 }
