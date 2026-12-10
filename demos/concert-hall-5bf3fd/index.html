@@ -15,8 +15,41 @@
 <meta name="theme-color" content="#f4f7fa">
 <meta name="apple-mobile-web-app-capable" content="yes">
 
-<!-- Bare specifiers pointing at the vendored copy of three r160, shared with
-     the other model demos. Nothing here touches the network. -->
+<style>
+  #drawings {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: #f2f2f0;
+    touch-action: none;
+    cursor: grab;
+  }
+  #drawings[hidden], #stage[hidden], .controls[hidden] { display: none; }
+  #drawing-img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    max-width: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    pointer-events: none;
+    box-shadow: 0 1px 12px rgba(0, 0, 0, 0.12);
+  }
+  #drawing-list {
+    position: fixed;
+    z-index: 20;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    pointer-events: none;
+  }
+  #drawing-list .pill { position: static; font-family: inherit; pointer-events: auto; }
+</style>
+
 <script type="importmap">
 {
   "imports": {
@@ -27,10 +60,17 @@
 </script>
 </head>
 
-<body data-model="model.glb?v=1">
+<body>
 
 <a class="pill" id="back-to-demos" href="/demos/">&#8592; Demos</a>
 <p class="title">Concert Hall</p>
+
+<nav class="options" aria-label="View">
+  <button class="pill" type="button" data-tab="model" aria-pressed="true">3D</button>
+  <button class="pill" type="button" data-tab="structure" aria-pressed="false">Structure</button>
+  <button class="pill" type="button" data-tab="plans" aria-pressed="false">Plans</button>
+  <button class="pill" type="button" data-tab="sections" aria-pressed="false">Sections</button>
+</nav>
 
 <div id="stage">
   <div id="loader">
@@ -43,13 +83,17 @@
   </div>
 </div>
 
+<div id="drawings" hidden>
+  <img id="drawing-img" alt="">
+  <div id="drawing-list"></div>
+</div>
+
 <div class="controls">
   <button class="pill" type="button" id="reset-view">Reset view</button>
-  <button class="pill" type="button" id="toggle-edges" aria-pressed="true" aria-label="Edges">Edges on</button>
 </div>
 <p class="hint">Drag to orbit · scroll to zoom · right-drag to pan</p>
 
-<script type="module" src="/assets/js/sketchup-viewer.js"></script>
+<script type="module" src="viewer.js?v=2"></script>
 
 </body>
 </html>
